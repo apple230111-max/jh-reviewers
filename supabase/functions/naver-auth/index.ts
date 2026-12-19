@@ -47,7 +47,13 @@ Deno.serve(async (req) => {
         }),
     );
     const token = await tokenRes.json();
-    if (!token.access_token) return json({ error: "네이버 로그인에 실패했어요." }, 401);
+    if (!token.access_token) {
+      console.error("naver token error", token.error, token.error_description, {
+        hasId: !!Deno.env.get("NAVER_CLIENT_ID"),
+        hasSecret: !!Deno.env.get("NAVER_CLIENT_SECRET"),
+      });
+      return json({ error: `네이버 로그인에 실패했어요. (${token.error ?? "unknown"})` }, 401);
+    }
 
     const meRes = await fetch("https://openapi.naver.com/v1/nid/me", {
       headers: { Authorization: `Bearer ${token.access_token}` },
