@@ -12,6 +12,8 @@
 import { createClient } from "npm:@supabase/supabase-js@2";
 
 const APP_REDIRECT = "jhreviewers://naver";
+// Client ID 는 공개값이라 기본값으로 넣어 둡니다. 비밀값(NAVER_CLIENT_SECRET)만 Secrets 에 넣으면 됩니다.
+const NAVER_CLIENT_ID = Deno.env.get("NAVER_CLIENT_ID") || "r45ntoqnPowLLKVgw6jU";
 const cors = {
   "Access-Control-Allow-Origin": "*",
   "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type",
@@ -40,7 +42,7 @@ Deno.serve(async (req) => {
       "https://nid.naver.com/oauth2.0/token?" +
         new URLSearchParams({
           grant_type: "authorization_code",
-          client_id: Deno.env.get("NAVER_CLIENT_ID")!,
+          client_id: NAVER_CLIENT_ID,
           client_secret: Deno.env.get("NAVER_CLIENT_SECRET")!,
           code,
           state,
@@ -49,7 +51,7 @@ Deno.serve(async (req) => {
     const token = await tokenRes.json();
     if (!token.access_token) {
       console.error("naver token error", token.error, token.error_description, {
-        hasId: !!Deno.env.get("NAVER_CLIENT_ID"),
+        hasIdSecret: !!Deno.env.get("NAVER_CLIENT_ID"),
         hasSecret: !!Deno.env.get("NAVER_CLIENT_SECRET"),
       });
       return json({ error: `네이버 로그인에 실패했어요. (${token.error ?? "unknown"})` }, 401);
