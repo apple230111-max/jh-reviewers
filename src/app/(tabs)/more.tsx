@@ -21,7 +21,7 @@ export default function More() {
       {group([['공지사항', '/notices', notices.length ? `${notices.length}건` : undefined], ['자주 묻는 질문', '/faq'], ['리뷰 작성 가이드', '/guide'], ['리뷰어 등급 안내', '/grades']])}
       {group([['광고주 입점 문의', '/inquiry']])}
       {group([['이용약관', '/terms'], ['개인정보처리방침', '/privacy']])}
-      <Muted style={{ marginHorizontal: 16, marginTop: 16 }}>제이에이치 리뷰어스는 주식회사 제이에이치그룹이 운영합니다.</Muted>
+      <Muted style={{ marginHorizontal: 16, marginTop: 16 }}>제이에이치 리뷰어스는 주식회사 제이에이치비즈니스컨설팅이 운영합니다.</Muted>
     </ScrollView>
   );
 }
