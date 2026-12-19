@@ -22,7 +22,10 @@
         "monochromeImage": "./assets/android-icon-monochrome.png"
       },
       "predictiveBackGestureEnabled": false,
-      "package": "kr.co.jhgroup.reviewers"
+      "package": "kr.co.jhgroup.reviewers",
+      "permissions": [
+        "android.permission.RECORD_AUDIO"
+      ]
     },
     "web": {
       "favicon": "./assets/favicon.png"
@@ -43,6 +46,17 @@
     "scheme": "jhreviewers",
     "experiments": {
       "typedRoutes": false
+    },
+    "owner": "jhbusinessconsulting",
+    "extra": {
+      "router": {
+        "asyncRoutes": {
+          "web": true
+        }
+      },
+      "eas": {
+        "projectId": "defcafe0-708e-4313-ad80-c663ab154418"
+      }
     }
   }
 }
