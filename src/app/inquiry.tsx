@@ -1,0 +1,54 @@
+import { router } from 'expo-router';
+import React, { useState } from 'react';
+import { Alert, KeyboardAvoidingView, Platform, ScrollView, Switch, Text, View } from 'react-native';
+import { Box, Btn, Chip, Field, Muted } from '../components/ui';
+import { CATEGORIES, KINDS } from '../lib/data';
+import { useStore } from '../lib/store';
+import { supabase } from '../lib/supabase';
+import { useTheme } from '../lib/theme';
+
+export default function Inquiry() {
+  const t = useTheme();
+  const { session } = useStore();
+  const [f, setF] = useState({ company: '', person: '', phone: '', category: '맛집', kind: '방문형', message: '' });
+  const [agree, setAgree] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const set = (k: keyof typeof f) => (v: string) => setF((o) => ({ ...o, [k]: v }));
+  const send = async () => {
+    if (!session) return router.push('/login');
+    if (!f.company.trim() || !f.person.trim() || !f.phone.trim()) return Alert.alert('업체명, 담당자 이름, 연락처를 입력해 주세요.');
+    if (!agree) return Alert.alert('개인정보 수집·이용에 동의해 주세요.');
+    setBusy(true);
+    const { error } = await supabase.from('inquiries').insert({ ...f, user_id: session.user.id });
+    setBusy(false);
+    if (error) return Alert.alert('문의를 저장하지 못했어요', error.message);
+    Alert.alert('문의를 남겼어요', '담당자가 곧 연락드릴게요.');
+    router.back();
+  };
+  return (
+    <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
+      <ScrollView style={{ backgroundColor: t.bg }} contentContainerStyle={{ paddingBottom: 40 }} keyboardShouldPersistTaps="handled">
+        <Box>
+          <Muted style={{ fontSize: 14 }}>매장이나 제품 홍보를 위해 체험단·기자단을 모집하고 싶은 업체는 남겨 주세요.</Muted>
+          <Field label="업체명" value={f.company} onChangeText={set('company')} />
+          <Field label="담당자 이름" value={f.person} onChangeText={set('person')} />
+          <Field label="연락처" value={f.phone} onChangeText={set('phone')} keyboardType="phone-pad" />
+          <Text style={{ color: t.ink, fontWeight: '600', marginTop: 12 }}>분야</Text>
+          <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ marginTop: 6 }}>
+            {Object.keys(CATEGORIES).map((c) => <Chip key={c} label={c} on={f.category === c} onPress={() => set('category')(c)} />)}
+          </ScrollView>
+          <Text style={{ color: t.ink, fontWeight: '600', marginTop: 12 }}>원하는 방식</Text>
+          <View style={{ flexDirection: 'row', flexWrap: 'wrap', marginTop: 6 }}>
+            {[...KINDS, '아직 모르겠어요'].map((k) => <Chip key={k} label={k} on={f.kind === k} onPress={() => set('kind')(k)} />)}
+          </View>
+          <Field label="문의 내용" value={f.message} onChangeText={set('message')} multiline placeholder="매장 위치, 제품, 원하는 모집 인원과 시기 등" />
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, marginTop: 14 }}>
+            <Switch value={agree} onValueChange={setAgree} trackColor={{ true: t.yel }} />
+            <Text style={{ flex: 1, color: t.mute, fontSize: 14 }}>상담 안내를 위해 업체명, 담당자 이름, 연락처를 수집·이용하는 데 동의합니다.</Text>
+          </View>
+          <Btn dark title={session ? '문의 남기기' : '로그인하고 문의 남기기'} busy={busy} onPress={send} />
+        </Box>
+      </ScrollView>
+    </KeyboardAvoidingView>
+  );
+}

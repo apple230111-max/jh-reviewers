@@ -1,0 +1,15 @@
+{
+  "cli": { "version": ">= 16.0.0", "appVersionSource": "remote" },
+  "build": {
+    "base": {
+      "env": {
+        "EXPO_PUBLIC_SUPABASE_URL": "https://xbzrpbocodfqnxoliozb.supabase.co",
+        "EXPO_PUBLIC_SUPABASE_ANON_KEY": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InhienJwYm9jb2RmcW54b2xpb3piIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTc2NTcxMTksImV4cCI6MjExMzIzMzExOX0.nRZMZ4FuEI2LY971xP8ZhY4o3rbLyxtt--lXNzG--Fg",
+        "EXPO_PUBLIC_NAVER_CLIENT_ID": ""
+      }
+    },
+    "preview": { "extends": "base", "distribution": "internal", "android": { "buildType": "apk" } },
+    "production": { "extends": "base", "autoIncrement": true }
+  },
+  "submit": { "production": {} }
+}

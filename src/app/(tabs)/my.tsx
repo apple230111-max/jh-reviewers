@@ -1,0 +1,127 @@
+import { router } from 'expo-router';
+import React, { useEffect, useState } from 'react';
+import { Alert, Pressable, ScrollView, Text, TextInput, View } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { Thumb } from '../../components/CampaignCard';
+import { Box, Btn, Empty, Field, Muted } from '../../components/ui';
+import { deleteAccount, signOut } from '../../lib/auth';
+import { dday, grade, md } from '../../lib/data';
+import { useStore } from '../../lib/store';
+import { supabase } from '../../lib/supabase';
+import { useTheme } from '../../lib/theme';
+
+export default function My() {
+  const t = useTheme();
+  const ins = useSafeAreaInsets();
+  const { session, profile, myApps, campaigns, likes, saveProfile, refresh, isAdmin } = useStore();
+  const [f, setF] = useState({ name: '', phone: '', blog: '', insta: '', addr: '' });
+  const [rv, setRv] = useState<Record<string, string>>({});
+  const [busy, setBusy] = useState(false);
+  useEffect(() => { if (profile) setF({ name: profile.name, phone: profile.phone, blog: profile.blog, insta: profile.insta, addr: profile.addr }); }, [profile]);
+
+  if (!session) {
+    return (
+      <View style={{ flex: 1, backgroundColor: t.bg, paddingTop: ins.top + 60, paddingHorizontal: 16 }}>
+        <Empty text={'로그인하면 신청 내역과 선정 결과,\n리뷰어 등급을 볼 수 있어요.'} />
+        <Btn title="로그인" onPress={() => router.push('/login')} />
+      </View>
+    );
+  }
+
+  const done = myApps.filter((a) => a.review_url).length;
+  const g = grade(done);
+  const pct = g.next ? Math.round(((done - g.min) / (g.next[1] - g.min)) * 100) : 100;
+  const sum: [string, number, (() => void) | undefined][] = [
+    ['신청', myApps.length, undefined],
+    ['선정', myApps.filter((a) => a.status === '선정').length, undefined],
+    ['리뷰 대기', myApps.filter((a) => a.status === '선정' && !a.review_url).length, undefined],
+    ['찜', likes.size, () => router.push('/likes')],
+  ];
+  const set = (k: keyof typeof f) => (v: string) => setF((o) => ({ ...o, [k]: v }));
+
+  const submitReview = async (appId: string) => {
+    const u = (rv[appId] ?? '').trim();
+    if (!/^https:\/\/\S+$/.test(u)) return Alert.alert('글 주소를 확인해 주세요', 'https:// 로 시작하는 주소를 넣어 주세요.');
+    const { error } = await supabase.from('applications').update({ review_url: u }).eq('id', appId);
+    if (error) return Alert.alert('등록하지 못했어요', error.message);
+    await refresh();
+    Alert.alert('리뷰를 등록했어요', '수고하셨어요!');
+  };
+
+  const confirmDelete = () =>
+    Alert.alert('회원 탈퇴', '탈퇴하면 신청 내역과 내 정보가 모두 지워지고 되돌릴 수 없어요. 탈퇴할까요?', [
+      { text: '취소', style: 'cancel' },
+      { text: '탈퇴', style: 'destructive', onPress: async () => { try { await deleteAccount(); await refresh(); } catch (e: any) { Alert.alert('탈퇴하지 못했어요', e?.message ?? ''); } } },
+    ]);
+
+  const nm = profile?.name || '리뷰어';
+  return (
+    <ScrollView style={{ backgroundColor: t.bg }} contentContainerStyle={{ paddingTop: ins.top + 8, paddingBottom: 40 }} keyboardShouldPersistTaps="handled">
+      <Box style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
+        <View style={{ width: 52, height: 52, borderRadius: 26, backgroundColor: t.dark, alignItems: 'center', justifyContent: 'center' }}>
+          <Text style={{ color: t.darkInk, fontSize: 20, fontWeight: '800' }}>{nm.slice(0, 1)}</Text>
+        </View>
+        <View style={{ flex: 1 }}>
+          <Text style={{ color: t.ink, fontSize: 18, fontWeight: '800' }}>
+            {nm}  <Text style={{ backgroundColor: g.color, color: '#1a1408', fontSize: 12 }}> {g.name} </Text>
+          </Text>
+          <Muted>{isAdmin ? '관리자 계정' : '리뷰어 계정'}</Muted>
+        </View>
+      </Box>
+      <Box title={`리뷰어 등급 · ${g.name}`}>
+        <Muted>완료한 리뷰 {done}건{g.next ? ` · ${g.next[0]}까지 ${g.next[1] - done}건 남았어요` : ' · 최고 등급이에요'}</Muted>
+        <View style={{ height: 8, borderRadius: 4, backgroundColor: t.line, marginTop: 8, overflow: 'hidden' }}><View style={{ width: `${pct}%`, height: '100%', backgroundColor: t.yel }} /></View>
+      </Box>
+      <Box style={{ flexDirection: 'row', paddingVertical: 8 }}>
+        {sum.map(([a, b, fn]) => (
+          <Pressable key={a} onPress={fn} disabled={!fn} style={{ flex: 1, alignItems: 'center', paddingVertical: 6 }}>
+            <Text style={{ color: t.ink, fontSize: 22, fontWeight: '800' }}>{b}</Text><Muted>{a}</Muted>
+          </Pressable>
+        ))}
+      </Box>
+
+      <Text style={{ color: t.ink, fontSize: 19, fontWeight: '700', marginHorizontal: 16, marginTop: 20 }}>내 신청 내역</Text>
+      {myApps.length ? myApps.map((a) => {
+        const c = campaigns.find((x) => x.id === a.campaign_id);
+        return (
+          <Box key={a.id}>
+            <Pressable onPress={() => router.push(`/campaign/${a.campaign_id}`)} style={{ flexDirection: 'row', gap: 12, alignItems: 'center' }}>
+              <Thumb c={c ?? {}} size={56} radius={10} />
+              <View style={{ flex: 1 }}>
+                <Text style={{ color: t.ink, fontWeight: '700' }} numberOfLines={2}>{c?.title ?? '삭제된 공고'}</Text>
+                <Muted>{a.created_at.slice(0, 10)} 신청{a.status === '선정' && c?.review_due ? ` · 리뷰 마감 ${md(c.review_due)}` : ''}</Muted>
+              </View>
+              <Text style={{ fontWeight: '700', fontSize: 13, color: a.status === '선정' ? t.gold : t.mute }}>{a.review_url ? '리뷰 완료' : a.status}</Text>
+            </Pressable>
+            {a.status === '선정' && !a.review_url ? (
+              <View style={{ flexDirection: 'row', gap: 8, marginTop: 10 }}>
+                <TextInput value={rv[a.id] ?? ''} onChangeText={(v) => setRv((o) => ({ ...o, [a.id]: v }))} placeholder="작성한 리뷰 글 주소" placeholderTextColor={t.mute} autoCapitalize="none" keyboardType="url"
+                  style={{ flex: 1, borderWidth: 1, borderColor: t.line, borderRadius: 10, paddingHorizontal: 10, minHeight: 44, color: t.ink, fontSize: 16 }} />
+                <Pressable onPress={() => submitReview(a.id)} style={{ backgroundColor: t.gold, borderRadius: 10, paddingHorizontal: 14, justifyContent: 'center' }}>
+                  <Text style={{ color: t.onGold, fontWeight: '700' }}>리뷰 등록</Text>
+                </Pressable>
+              </View>
+            ) : null}
+            {a.review_url ? <Muted style={{ marginTop: 8 }}>등록한 리뷰: {a.review_url}</Muted> : null}
+            {a.status === '선정' && (dday(c?.review_due) ?? 1) < 0 && !a.review_url ? <Text style={{ color: t.red, marginTop: 6, fontSize: 13 }}>리뷰 마감일이 지났어요.</Text> : null}
+          </Box>
+        );
+      }) : <Empty text={'아직 신청한 공고가 없어요.\n홈에서 마음에 드는 공고를 골라 보세요.'} />}
+
+      <Box title="신청자 정보">
+        <Muted>한 번 저장해 두면 신청서에 자동으로 채워져요.</Muted>
+        <Field label="이름" value={f.name} onChangeText={set('name')} />
+        <Field label="연락처" value={f.phone} onChangeText={set('phone')} keyboardType="phone-pad" />
+        <Field label="블로그 주소" value={f.blog} onChangeText={set('blog')} autoCapitalize="none" keyboardType="url" />
+        <Field label="인스타그램 주소" value={f.insta} onChangeText={set('insta')} autoCapitalize="none" keyboardType="url" />
+        <Field label="배송 받을 주소" value={f.addr} onChangeText={set('addr')} placeholder="배송형 체험 선정 시 사용" />
+        <Btn title="내 정보 저장" busy={busy} onPress={async () => { setBusy(true); try { await saveProfile(f); Alert.alert('저장했어요'); } catch (e: any) { Alert.alert('저장하지 못했어요', e?.message ?? ''); } setBusy(false); }} />
+      </Box>
+
+      <View style={{ flexDirection: 'row', justifyContent: 'center', gap: 24, marginTop: 24 }}>
+        <Pressable onPress={async () => { await signOut(); await refresh(); }} hitSlop={10}><Text style={{ color: t.mute }}>로그아웃</Text></Pressable>
+        <Pressable onPress={confirmDelete} hitSlop={10}><Text style={{ color: t.mute }}>회원 탈퇴</Text></Pressable>
+      </View>
+    </ScrollView>
+  );
+}
