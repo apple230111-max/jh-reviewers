@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from 'react';
-import { Alert, Pressable, StyleSheet, Text, View } from 'react-native';
+import { Image } from 'expo-image';
+import { Alert, Animated, Pressable, StyleSheet, Text, View } from 'react-native';
 import { DEMO_USERS, DemoRole, demoRole, demoSignIn, demoSignOut } from '../lib/demo';
 import { useStore } from '../lib/store';
 
@@ -17,6 +18,15 @@ export function DemoChrome() {
   const { session } = useStore();
   const role = session ? demoRole() : null;
   useEffect(() => { push = setDlg; return () => { push = null; }; }, []);
+  // 앱을 켰을 때 나오는 시작 화면(스플래시)을 미리보기에서도 보여 줌
+  const [splash, setSplash] = useState(true);
+  const [fade] = useState(() => new Animated.Value(1));
+  useEffect(() => {
+    if (!splash) return;
+    fade.setValue(1);
+    const id = setTimeout(() => Animated.timing(fade, { toValue: 0, duration: 350, useNativeDriver: false }).start(() => setSplash(false)), 1500);
+    return () => clearTimeout(id);
+  }, [splash, fade]);
   return (
     <>
       <View style={st.bar}>
@@ -31,8 +41,14 @@ export function DemoChrome() {
               </Pressable>
             );
           })}
+          <Pressable onPress={() => setSplash(true)} style={st.role} accessibilityRole="button"><Text style={st.roleText}>시작 화면</Text></Pressable>
         </View>
       </View>
+      {splash ? (
+        <Animated.View style={[st.splash, { opacity: fade }]} accessibilityLabel="제이에이치 리뷰어스 시작 화면">
+          <Image source={require('../../assets/splash-logo.png')} style={{ width: 260, height: 260 }} contentFit="contain" />
+        </Animated.View>
+      ) : null}
       {dlg ? (
         <View style={st.back}>
           <View style={st.box}>
@@ -59,6 +75,7 @@ const st = StyleSheet.create({
   role: { borderWidth: 1, borderColor: '#e9c25a', borderRadius: 14, paddingHorizontal: 10, paddingVertical: 4, minHeight: 32, justifyContent: 'center' },
   roleOn: { backgroundColor: '#e9c25a' },
   roleText: { color: '#e9c25a', fontWeight: '700', fontSize: 13 },
+  splash: { position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, zIndex: 1000, backgroundColor: '#E2B54A', alignItems: 'center', justifyContent: 'center' },
   back: { position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, backgroundColor: 'rgba(0,0,0,0.45)', alignItems: 'center', justifyContent: 'center', padding: 24, zIndex: 100 },
   box: { backgroundColor: '#fff', borderRadius: 16, padding: 20, width: '100%', maxWidth: 360 },
   title: { fontSize: 17, fontWeight: '800', color: '#1a1408' },

@@ -43,6 +43,19 @@
           "cameraPermission": false,
           "microphonePermission": false
         }
+      ],
+      [
+        "expo-splash-screen",
+        {
+          "backgroundColor": "#E2B54A",
+          "image": "./assets/splash-logo.png",
+          "imageWidth": 260,
+          "resizeMode": "contain",
+          "dark": {
+            "backgroundColor": "#E2B54A",
+            "image": "./assets/splash-logo.png"
+          }
+        }
       ]
     ],
     "scheme": "jhreviewers",
