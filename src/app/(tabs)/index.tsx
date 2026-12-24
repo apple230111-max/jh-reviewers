@@ -52,7 +52,7 @@ export default function Home() {
         <View style={st.brandRow}>
           <View style={st.brand}>
             <View style={st.logo}><Text style={st.logoText}>JH</Text></View>
-            <Text style={st.brandText}>제이에이치 리뷰어스</Text>
+            <Text style={st.brandText} numberOfLines={1}>제이에이치 리뷰어스</Text>
           </View>
           {session ? (
             <Pressable onPress={() => router.push('/notifications')} style={st.bell} accessibilityLabel="알림">
@@ -133,14 +133,14 @@ export default function Home() {
 const st = StyleSheet.create({
   top: { backgroundColor: '#d9aa3a', paddingHorizontal: 16, paddingBottom: 18 },
   brandRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
-  brand: { flexDirection: 'row', alignItems: 'center', gap: 10 },
+  brand: { flexDirection: 'row', alignItems: 'center', gap: 8, flexShrink: 1, marginRight: 8 },
   logo: { width: 34, height: 34, borderRadius: 10, backgroundColor: '#1a1408', alignItems: 'center', justifyContent: 'center' },
   logoText: { color: '#e9c25a', fontWeight: '900', fontSize: 15 },
-  brandText: { color: '#1a1408', fontWeight: '800', fontSize: 18 },
+  brandText: { color: '#1a1408', fontWeight: '800', fontSize: 17, flexShrink: 1 },
   authRow: { flexDirection: 'row', alignItems: 'center', gap: 6 },
-  loginBtn: { borderWidth: 1.5, borderColor: '#1a1408', borderRadius: 20, paddingHorizontal: 13, minHeight: 40, justifyContent: 'center' },
+  loginBtn: { borderWidth: 1.5, borderColor: '#1a1408', borderRadius: 20, paddingHorizontal: 11, minHeight: 40, justifyContent: 'center' },
   loginText: { color: '#1a1408', fontWeight: '800', fontSize: 14 },
-  signupBtn: { backgroundColor: '#1a1408', borderRadius: 20, paddingHorizontal: 13, minHeight: 40, justifyContent: 'center' },
+  signupBtn: { backgroundColor: '#1a1408', borderRadius: 20, paddingHorizontal: 11, minHeight: 40, justifyContent: 'center' },
   signupText: { color: '#e9c25a', fontWeight: '800', fontSize: 14 },
   bell: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center' },
   bellN: { position: 'absolute', top: 4, right: 2, backgroundColor: '#d9403f', color: '#fff', fontSize: 11, fontWeight: '700', borderRadius: 9, minWidth: 18, textAlign: 'center', overflow: 'hidden', paddingHorizontal: 4 },
