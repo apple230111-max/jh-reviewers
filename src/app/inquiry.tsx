@@ -28,6 +28,10 @@ export default function Inquiry() {
   return (
     <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
       <ScrollView style={{ backgroundColor: t.bg }} contentContainerStyle={{ paddingBottom: 40 }} keyboardShouldPersistTaps="handled">
+        <View style={{ margin: 16, marginBottom: 0, padding: 16, borderRadius: 14, backgroundColor: t.dark }}>
+          <Text style={{ color: t.darkInk, fontSize: 17, fontWeight: '800' }}>처음 가입한 업체는 블로그 1건 무료</Text>
+          <Text style={{ color: t.darkInk, opacity: 0.85, marginTop: 6, fontSize: 14, lineHeight: 20 }}>업체로 가입하시면 블로그 체험단 1건을 한 번 무료로 진행해 드려요. 아래 문의를 남겨 주시면 담당자가 연락드릴게요.</Text>
+        </View>
         <Box>
           <Muted style={{ fontSize: 14 }}>매장이나 제품 홍보를 위해 체험단·기자단을 모집하고 싶은 업체는 남겨 주세요.</Muted>
           <Field label="업체명" value={f.company} onChangeText={set('company')} />
