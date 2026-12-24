@@ -60,10 +60,14 @@ export default function Home() {
               {unseen > 0 ? <Text style={st.bellN}>{unseen > 9 ? '9+' : unseen}</Text> : null}
             </Pressable>
           ) : (
-            <Pressable onPress={() => router.push('/login')} style={st.loginBtn} accessibilityRole="button" accessibilityLabel="로그인 또는 회원가입">
-              <Ionicons name="person-circle-outline" size={18} color="#e9c25a" />
-              <Text style={st.loginText}>로그인</Text>
-            </Pressable>
+            <View style={st.authRow}>
+              <Pressable onPress={() => router.push('/login')} style={st.loginBtn} accessibilityRole="button" accessibilityLabel="로그인">
+                <Text style={st.loginText}>로그인</Text>
+              </Pressable>
+              <Pressable onPress={() => router.push({ pathname: '/login', params: { mode: 'signup' } })} style={st.signupBtn} accessibilityRole="button" accessibilityLabel="회원가입">
+                <Text style={st.signupText}>회원가입</Text>
+              </Pressable>
+            </View>
           )}
         </View>
         <Text style={st.hero}>{session ? `${profile?.name || '리뷰어'}님,\n오늘은 어떤 체험을 해 볼까요?` : '써보고 기록하는 리뷰어를\n찾고 있어요'}</Text>
@@ -133,8 +137,11 @@ const st = StyleSheet.create({
   logo: { width: 34, height: 34, borderRadius: 10, backgroundColor: '#1a1408', alignItems: 'center', justifyContent: 'center' },
   logoText: { color: '#e9c25a', fontWeight: '900', fontSize: 15 },
   brandText: { color: '#1a1408', fontWeight: '800', fontSize: 18 },
-  loginBtn: { flexDirection: 'row', alignItems: 'center', gap: 4, backgroundColor: '#1a1408', borderRadius: 20, paddingHorizontal: 14, minHeight: 40 },
-  loginText: { color: '#e9c25a', fontWeight: '800', fontSize: 14 },
+  authRow: { flexDirection: 'row', alignItems: 'center', gap: 6 },
+  loginBtn: { borderWidth: 1.5, borderColor: '#1a1408', borderRadius: 20, paddingHorizontal: 13, minHeight: 40, justifyContent: 'center' },
+  loginText: { color: '#1a1408', fontWeight: '800', fontSize: 14 },
+  signupBtn: { backgroundColor: '#1a1408', borderRadius: 20, paddingHorizontal: 13, minHeight: 40, justifyContent: 'center' },
+  signupText: { color: '#e9c25a', fontWeight: '800', fontSize: 14 },
   bell: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center' },
   bellN: { position: 'absolute', top: 4, right: 2, backgroundColor: '#d9403f', color: '#fff', fontSize: 11, fontWeight: '700', borderRadius: 9, minWidth: 18, textAlign: 'center', overflow: 'hidden', paddingHorizontal: 4 },
   hero: { color: '#1a1408', fontSize: 25, fontWeight: '800', lineHeight: 32, marginTop: 14, marginBottom: 12 },
