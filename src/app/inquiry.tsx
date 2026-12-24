@@ -60,7 +60,7 @@ export default function Inquiry() {
             <Switch value={agree} onValueChange={setAgree} trackColor={{ true: t.yel }} />
             <Text style={{ flex: 1, color: t.mute, fontSize: 14 }}>상담 안내를 위해 업체명, 담당자 이름, 연락처를 수집·이용하는 데 동의합니다.</Text>
           </View>
-          <Btn dark title={session ? (biz === '승인' ? '문의 남기기' : '업체 가입 신청하기') : '로그인하고 업체 가입 신청하기'} busy={busy} onPress={send} />
+          <Btn dark title={session ? (biz === '승인' ? '문의 남기기' : '입점 신청하기') : '로그인하고 입점 신청하기'} busy={busy} onPress={send} />
         </Box>
       </ScrollView>
     </KeyboardAvoidingView>
