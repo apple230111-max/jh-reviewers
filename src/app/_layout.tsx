@@ -1,5 +1,6 @@
 import { Ionicons } from '@expo/vector-icons';
 import { router, Stack } from 'expo-router';
+import * as SplashScreen from 'expo-splash-screen';
 import { StatusBar } from 'expo-status-bar';
 import React from 'react';
 import { Pressable, View } from 'react-native';
@@ -7,6 +8,13 @@ import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { DEMO } from '../lib/supabase';
 import { StoreProvider } from '../lib/store';
 import { useTheme } from '../lib/theme';
+
+// 앱을 켜면 시작 화면 로고가 1.5초 정도 보이도록: 자동으로 바로 사라지지 않게 막고, 1.5초 뒤 부드럽게 숨김
+if (!DEMO) {
+  SplashScreen.preventAutoHideAsync().catch(() => {});
+  SplashScreen.setOptions({ duration: 300, fade: true });
+  setTimeout(() => { SplashScreen.hideAsync().catch(() => {}); }, 1500);
+}
 
 function Nav() {
   const t = useTheme();
