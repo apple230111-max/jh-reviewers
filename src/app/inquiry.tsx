@@ -12,19 +12,23 @@ export default function Inquiry() {
   const { session, profile, refresh } = useStore();
   const biz = profile?.biz_status ?? '';
   const [f, setF] = useState({ company: '', person: '', phone: '', category: '맛집', kind: '방문형', message: '' });
+  const [bizNo, setBizNo] = useState('');
   const [agree, setAgree] = useState(false);
   const [busy, setBusy] = useState(false);
   const set = (k: keyof typeof f) => (v: string) => setF((o) => ({ ...o, [k]: v }));
   const send = async () => {
     if (!session) return router.push('/login');
     if (!f.company.trim() || !f.person.trim() || !f.phone.trim()) return Alert.alert('업체명, 담당자 이름, 연락처를 입력해 주세요.');
+    const joining = biz === '' || biz === '거절';
+    const d = bizNo.replace(/[^0-9]/g, '');
+    if (joining && d.length !== 10) return Alert.alert('사업자등록번호 10자리를 입력해 주세요.', '예: 123-45-67890');
     if (!agree) return Alert.alert('개인정보 수집·이용에 동의해 주세요.');
     setBusy(true);
     const { error } = await supabase.from('inquiries').insert({ ...f, user_id: session.user.id });
     setBusy(false);
     if (error) return Alert.alert('문의를 저장하지 못했어요', error.message);
-    if (biz === '' || biz === '거절') {
-      await supabase.from('profiles').update({ biz_status: '신청', biz_name: f.company.trim() }).eq('id', session.user.id);
+    if (joining) {
+      await supabase.from('profiles').update({ biz_status: '신청', biz_name: f.company.trim(), phone: f.phone.trim(), biz_no: `${d.slice(0, 3)}-${d.slice(3, 5)}-${d.slice(5)}` }).eq('id', session.user.id);
       await refresh();
     }
     Alert.alert('업체 가입 신청을 받았어요', biz === '승인' ? '담당자가 곧 연락드릴게요.' : '담당자가 확인하고 승인하면, 내 활동 탭에서 직접 공고를 올릴 수 있어요.');
@@ -47,6 +51,7 @@ export default function Inquiry() {
           <Field label="업체명" value={f.company} onChangeText={set('company')} />
           <Field label="담당자 이름" value={f.person} onChangeText={set('person')} />
           <Field label="연락처" value={f.phone} onChangeText={set('phone')} keyboardType="phone-pad" />
+          {biz === '' || biz === '거절' ? <Field label="사업자등록번호" value={bizNo} onChangeText={setBizNo} keyboardType="number-pad" placeholder="예: 123-45-67890" /> : null}
           <Text style={{ color: t.ink, fontWeight: '600', marginTop: 12 }}>분야</Text>
           <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ marginTop: 6 }}>
             {Object.keys(CATEGORIES).map((c) => <Chip key={c} label={c} on={f.category === c} onPress={() => set('category')(c)} />)}

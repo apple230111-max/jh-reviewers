@@ -8,6 +8,8 @@ import { configured, DEMO, supabase } from '../lib/supabase';
 import { useStore } from '../lib/store';
 import { useTheme } from '../lib/theme';
 
+const fmtBizNo = (v: string) => { const d = v.replace(/[^0-9]/g, ''); return `${d.slice(0, 3)}-${d.slice(3, 5)}-${d.slice(5, 10)}`; };
+
 export default function Login() {
   const t = useTheme();
   const { refresh } = useStore();
@@ -17,12 +19,16 @@ export default function Login() {
   const [busy, setBusy] = useState<string | null>(null);
   const [type, setType] = useState<'리뷰어' | '업체'>('리뷰어');
   const [bizName, setBizName] = useState('');
+  const [bizPhone, setBizPhone] = useState('');
+  const [bizNo, setBizNo] = useState('');
   useEffect(() => { appleAvailable().then(setApple); }, []);
 
   const run = async (name: string, fn: () => Promise<boolean>) => {
     if (!configured) return Alert.alert('설정이 필요해요', '서버 주소가 아직 연결되지 않았어요.');
     const asBiz = signup && type === '업체';
     if (asBiz && !bizName.trim()) return Alert.alert('업체명을 입력해 주세요.');
+    if (asBiz && !/^[0-9\-\s+]{9,}$/.test(bizPhone.trim())) return Alert.alert('담당자 연락처를 숫자로 입력해 주세요.');
+    if (asBiz && bizNo.replace(/[^0-9]/g, '').length !== 10) return Alert.alert('사업자등록번호 10자리를 입력해 주세요.', '예: 123-45-67890');
     setBusy(name);
     try {
       if (await fn()) {
@@ -33,7 +39,7 @@ export default function Login() {
           if (uid) {
             const { data: p } = await supabase.from('profiles').select('biz_status').eq('id', uid).maybeSingle();
             const cur = (p as { biz_status?: string } | null)?.biz_status ?? '';
-            if (cur === '' || cur === '거절') await supabase.from('profiles').update({ biz_status: '신청', biz_name: bizName.trim() }).eq('id', uid);
+            if (cur === '' || cur === '거절') await supabase.from('profiles').update({ biz_status: '신청', biz_name: bizName.trim(), phone: bizPhone.trim(), biz_no: fmtBizNo(bizNo) }).eq('id', uid);
           }
         }
         await refresh();
@@ -68,6 +74,8 @@ export default function Login() {
           {type === '업체' ? (
             <>
               <Field label="업체명" value={bizName} onChangeText={setBizName} placeholder="예: 미사 브런치 카페" />
+              <Field label="담당자 연락처" value={bizPhone} onChangeText={setBizPhone} keyboardType="phone-pad" placeholder="예: 010-1234-5678" autoComplete="tel" />
+              <Field label="사업자등록번호" value={bizNo} onChangeText={setBizNo} keyboardType="number-pad" placeholder="예: 123-45-67890" />
               <Muted style={{ marginTop: 6 }}>관리자가 확인한 뒤 승인하면 공고를 올릴 수 있어요. 처음 가입한 업체는 블로그 1건이 무료예요.</Muted>
             </>
           ) : null}

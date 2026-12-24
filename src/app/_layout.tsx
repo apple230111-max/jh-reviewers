@@ -46,6 +46,7 @@ function Nav() {
       <Stack.Screen name="points" options={{ title: '적립금' }} />
       <Stack.Screen name="admin-points" options={{ title: '적립금 관리' }} />
       <Stack.Screen name="admin-members" options={{ title: '회원·업체 목록' }} />
+      <Stack.Screen name="biz-applicants" options={{ title: '신청자 보기·선정' }} />
       <Stack.Screen name="admin-campaign" options={{ title: '모집 공고 올리기' }} />
     </Stack>
   );

@@ -2,8 +2,9 @@ import { router, useFocusEffect } from 'expo-router';
 import React, { useCallback, useState } from 'react';
 import { Alert, Linking, Pressable, ScrollView, Switch, Text, TextInput, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { ApplicantCard } from '../../components/ApplicantCard';
 import { Box, Btn, Empty, Field, Muted } from '../../components/ui';
-import type { Application, Campaign, Inquiry, Profile, Status } from '../../lib/data';
+import type { Application, Campaign, Inquiry, Profile } from '../../lib/data';
 import { md } from '../../lib/data';
 import { useStore } from '../../lib/store';
 import { supabase } from '../../lib/supabase';
@@ -19,14 +20,19 @@ export default function Admin() {
   const [inq, setInq] = useState<Inquiry[]>([]);
   const [open, setOpen] = useState<string | null>(null);
   const [nt, setNt] = useState({ title: '', body: '', banner: false });
+  const [fee, setFee] = useState('');
+  const [feeSaved, setFeeSaved] = useState('');
 
   const load = useCallback(async () => {
     if (!isAdmin) return;
-    const [a, i, b] = await Promise.all([
+    const [a, i, b, s] = await Promise.all([
       supabase.from('applications').select('*').order('created_at', { ascending: false }),
       supabase.from('inquiries').select('*').order('created_at', { ascending: false }),
       supabase.from('profiles').select('*').eq('biz_status', '신청'),
+      supabase.from('app_settings').select('*').eq('key', 'campaign_fee').maybeSingle(),
     ]);
+    const fv = (s.data as { value: string } | null)?.value ?? '';
+    setFee(fv); setFeeSaved(fv);
     setBizReq((b.data as Profile[]) ?? []);
     setApps((a.data as Application[]) ?? []);
     setInq((i.data as Inquiry[]) ?? []);
@@ -35,11 +41,18 @@ export default function Admin() {
 
   if (!isAdmin) return <View style={{ flex: 1, backgroundColor: t.bg, paddingTop: ins.top + 80 }}><Empty text="관리자 계정만 볼 수 있어요." /></View>;
 
-  const setStatus = async (a: Application, status: Status) => {
-    const { error } = await supabase.from('applications').update({ status }).eq('id', a.id);
+  const saveFee = async () => {
+    const v = fee.replace(/[^0-9]/g, '');
+    const { error } = await supabase.from('app_settings').upsert({ key: 'campaign_fee', value: v, updated_at: new Date().toISOString() });
     if (error) return Alert.alert('저장하지 못했어요', error.message);
-    setApps((L) => L.map((x) => (x.id === a.id ? { ...x, status } : x)));
+    setFee(v); setFeeSaved(v);
+    Alert.alert('저장했어요', v ? `앞으로 업체 공고를 공개할 때 ${Number(v).toLocaleString('ko-KR')}원이 차감돼요. (업체의 첫 공고 1건은 무료)` : '공고 비용을 비워 두었어요. 공개해도 차감되지 않고 "비용 미정"으로 표시돼요.');
   };
+  const feeNum = Number(feeSaved || 0);
+  const owners = new Set(campaigns.filter((x) => x.fee_status === '무료').map((x) => x.owner_id));
+  const feePreview = (c: Campaign) => (c.fee_status ? '이미 비용 처리됨' : !owners.has(c.owner_id) ? '공개하면 첫 1건 무료로 처리돼요' : feeNum ? `공개하면 업체 적립금에서 ${feeNum.toLocaleString('ko-KR')}원이 차감돼요` : '공고 비용이 정해지지 않아 차감 없이 공개돼요');
+  const pendingRewards = apps.filter((a) => a.status === '선정' && a.review_url && !a.rewarded_at);
+  const updApp = (n: Application) => setApps((L) => L.map((x) => (x.id === n.id ? n : x)));
   const del = (table: 'campaigns' | 'notices', id: string, label: string) =>
     Alert.alert(`${label} 삭제`, '삭제하면 되돌릴 수 없어요. 삭제할까요?', [
       { text: '취소', style: 'cancel' },
@@ -68,7 +81,6 @@ export default function Admin() {
     setNt({ title: '', body: '', banner: false });
     refresh();
   };
-  const link = (u?: string | null) => (u && /^https:\/\//.test(u) ? <Text style={{ color: t.gold }} onPress={() => Linking.openURL(u)}>{u}</Text> : <Text style={{ color: t.ink }}>{u}</Text>);
 
   return (
     <ScrollView style={{ backgroundColor: t.bg }} contentContainerStyle={{ paddingTop: ins.top + 16, paddingBottom: 40 }} keyboardShouldPersistTaps="handled">
@@ -81,7 +93,7 @@ export default function Admin() {
           {bizReq.map((p) => (
             <View key={p.id} style={{ paddingVertical: 8, borderBottomWidth: 1, borderBottomColor: t.line }}>
               <Text style={{ color: t.ink, fontWeight: '700' }}>{p.biz_name || '업체명 없음'} · {p.name}</Text>
-              <Muted>{p.phone || '연락처 없음'} · 입점 문의 내용은 아래 목록에서 볼 수 있어요</Muted>
+              <Muted>연락처 {p.phone || '없음'} · 사업자등록번호 {p.biz_no || '없음'}</Muted>
               <View style={{ flexDirection: 'row', gap: 16, marginTop: 6 }}>
                 <Pressable onPress={() => setBiz(p, '승인')} hitSlop={8}><Text style={{ color: t.gold, fontWeight: '800' }}>승인</Text></Pressable>
                 <Pressable onPress={() => setBiz(p, '거절')} hitSlop={8}><Text style={{ color: t.red, fontWeight: '700' }}>거절</Text></Pressable>
@@ -99,6 +111,7 @@ export default function Admin() {
               <Muted>{[c.brand, c.kind, c.category, `모집 ${c.slots}명`, `마감 ${md(c.deadline)}`].filter(Boolean).join(' · ')}</Muted>
               {c.reward ? <Muted>제공: {c.reward}</Muted> : null}
               {c.mission ? <Muted>미션: {c.mission}</Muted> : null}
+              <Text style={{ color: t.gold, marginTop: 2, fontSize: 14 }}>{feePreview(c)}</Text>
               <TextInput value={notes[c.id] ?? ''} onChangeText={(v) => setNotes((o) => ({ ...o, [c.id]: v }))} placeholder="반려할 때 사유 (업체에게 보여요)" placeholderTextColor={t.hint}
                 style={{ marginTop: 6, borderWidth: 1, borderColor: t.line, borderRadius: 10, paddingHorizontal: 10, minHeight: 44, color: t.ink, fontSize: 16 }} />
               <View style={{ flexDirection: 'row', gap: 16, marginTop: 6 }}>
@@ -109,6 +122,19 @@ export default function Admin() {
           ))}
         </Box>
       ) : null}
+
+      <Box title={`리뷰 보상 대기 · ${pendingRewards.length}건`}>
+        {pendingRewards.length ? pendingRewards.map((a) => {
+          const c = campaigns.find((x) => x.id === a.campaign_id);
+          return <View key={a.id}><Text style={{ color: t.ink, fontWeight: '700', marginTop: 8 }} numberOfLines={1}>{c?.title ?? '공고'}</Text><ApplicantCard a={a} c={c} canPay onChange={updApp} /></View>;
+        }) : <Muted>리뷰를 올리고 보상을 기다리는 리뷰어가 없어요.</Muted>}
+      </Box>
+
+      <Box title="업체 공고 1건 비용">
+        <Muted>업체 공고를 공개할 때 업체 적립금에서 차감돼요. 업체의 첫 공고 1건은 무료예요. 비워 두면 차감하지 않아요.</Muted>
+        <Field label="금액(원)" value={fee} onChangeText={setFee} keyboardType="number-pad" placeholder="예: 50000" />
+        <Btn title={feeSaved ? `저장된 금액 ${Number(feeSaved).toLocaleString('ko-KR')}원 · 바꾸기` : '금액 저장'} onPress={saveFee} />
+      </Box>
 
       <Text style={{ color: t.ink, fontSize: 19, fontWeight: '700', marginHorizontal: 16, marginTop: 24 }}>공고별 신청자</Text>
       {campaigns.length ? campaigns.map((c) => {
@@ -122,23 +148,7 @@ export default function Admin() {
             </Pressable>
             {open === c.id ? (
               <View>
-                {as.length ? as.map((a) => (
-                  <View key={a.id} style={{ borderTopWidth: 1, borderColor: t.line, paddingVertical: 10, marginTop: 8 }}>
-                    <Text style={{ color: t.ink, fontWeight: '700' }}>{a.name} · <Text style={{ fontWeight: '400' }} onPress={() => Linking.openURL(`tel:${a.phone}`)}>{a.phone}</Text></Text>
-                    {a.blog ? link(a.blog) : null}
-                    {a.insta ? link(a.insta) : null}
-                    <Muted>방문자·팔로워 {a.visitors ?? '-'}{a.addr ? ` · 주소 ${a.addr}` : ''}</Muted>
-                    {a.message ? <Text style={{ color: t.mute, marginTop: 2 }}>{a.message}</Text> : null}
-                    {a.review_url ? <Text style={{ color: t.ink, marginTop: 4 }}>리뷰: {link(a.review_url)}</Text> : null}
-                    <View style={{ flexDirection: 'row', gap: 6, marginTop: 8 }}>
-                      {(['접수', '선정', '미선정'] as Status[]).map((s) => (
-                        <Pressable key={s} onPress={() => setStatus(a, s)} style={{ borderWidth: 1, borderColor: a.status === s ? t.gold : t.line, backgroundColor: a.status === s ? t.gold : t.bg, borderRadius: 8, paddingHorizontal: 14, minHeight: 40, justifyContent: 'center' }}>
-                          <Text style={{ color: a.status === s ? t.onGold : t.ink, fontWeight: '600' }}>{s}</Text>
-                        </Pressable>
-                      ))}
-                    </View>
-                  </View>
-                )) : <Muted style={{ marginTop: 8 }}>아직 신청자가 없어요.</Muted>}
+                {as.length ? as.map((a) => <ApplicantCard key={a.id} a={a} c={c} canPay onChange={updApp} /> ) : <Muted style={{ marginTop: 8 }}>아직 신청자가 없어요.</Muted>}
                 <Pressable onPress={() => del('campaigns', c.id, '공고')} style={{ marginTop: 10 }}><Text style={{ color: t.red }}>공고 삭제</Text></Pressable>
               </View>
             ) : null}

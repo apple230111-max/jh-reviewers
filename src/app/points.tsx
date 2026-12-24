@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useState } from 'react';
-import { Alert, Pressable, ScrollView, Text, View } from 'react-native';
+import { Alert, Pressable, ScrollView, Switch, Text, View } from 'react-native';
 import { Box, Btn, Empty, Field, Muted } from '../components/ui';
 import { COMPANY } from '../lib/legal';
 import { useStore } from '../lib/store';
@@ -13,7 +13,7 @@ const won = (n: number) => `${n.toLocaleString('ko-KR')}원`;
 /** 적립금: 잔액, 충전·출금 신청, 내역. 돈은 계좌이체로 오가고 관리자가 확인 후 반영합니다. */
 export default function Points() {
   const t = useTheme();
-  const { session, isBusiness, isAdmin } = useStore();
+  const { session, isBusiness, isAdmin, profile, refresh } = useStore();
   // 리뷰어는 출금만, 업체(와 관리자)는 충전과 출금 둘 다
   const modes = (isBusiness || isAdmin ? ['충전', '출금'] : ['출금']) as ('충전' | '출금')[];
   const [list, setList] = useState<Entry[]>([]);
@@ -21,6 +21,8 @@ export default function Points() {
   const [mode, setMode] = useState<'충전' | '출금' | null>(null);
   const [f, setF] = useState({ amount: '', depositor: '', bank: '', account: '', holder: '' });
   const [busy, setBusy] = useState(false);
+  const [remember, setRemember] = useState(true);
+  const saved = !!(profile?.bank && profile?.account_no);
   const set = (k: keyof typeof f) => (v: string) => setF((o) => ({ ...o, [k]: v }));
 
   const load = useCallback(async () => {
@@ -33,6 +35,18 @@ export default function Points() {
     setReqs((r.data as Req[]) ?? []);
   }, [session]);
   useEffect(() => { load(); }, [load]);
+  // 출금을 열 때 저장해 둔 계좌를 자동으로 채움
+  const open = (m: '충전' | '출금') => {
+    if (mode === m) return setMode(null);
+    setMode(m);
+    if (m === '출금' && profile) setF((o) => ({ ...o, bank: o.bank || profile.bank || '', account: o.account || profile.account_no || '', holder: o.holder || profile.holder || '' }));
+  };
+  const forget = async () => {
+    await supabase.from('profiles').update({ bank: '', account_no: '', holder: '' }).eq('id', session!.user.id);
+    setF((o) => ({ ...o, bank: '', account: '', holder: '' }));
+    await refresh();
+    Alert.alert('저장한 계좌를 지웠어요');
+  };
 
   const balance = list.reduce((s, e) => s + e.amount, 0);
   const pendingOut = reqs.filter((r) => r.type === '출금' && r.status === '대기').reduce((s, r) => s + r.amount, 0);
@@ -51,6 +65,13 @@ export default function Points() {
     });
     setBusy(false);
     if (error) return Alert.alert('신청하지 못했어요', error.message);
+    if (mode === '출금') {
+      const acct = remember ? { bank: f.bank.trim(), account_no: f.account.trim(), holder: f.holder.trim() } : { bank: '', account_no: '', holder: '' };
+      if (acct.bank !== (profile?.bank ?? '') || acct.account_no !== (profile?.account_no ?? '') || acct.holder !== (profile?.holder ?? '')) {
+        await supabase.from('profiles').update(acct).eq('id', session!.user.id);
+        await refresh();
+      }
+    }
     Alert.alert(mode === '충전' ? '충전 신청을 받았어요' : '출금 신청을 받았어요', mode === '충전' ? COMPANY.bankAccount ? `${COMPANY.bankAccount}로 입금해 주시면 확인 후 적립금이 들어가요.` : '담당자가 입금 계좌를 안내해 드려요. 입금이 확인되면 적립금이 들어가요.' : '확인 후 입력하신 계좌로 보내 드려요.');
     setMode(null); setF({ amount: '', depositor: '', bank: '', account: '', holder: '' }); load();
   };
@@ -64,7 +85,7 @@ export default function Points() {
         {pendingOut ? <Text style={{ color: t.darkInk, opacity: 0.8, marginTop: 4 }}>출금 처리 중 {won(pendingOut)}</Text> : null}
         <View style={{ flexDirection: 'row', gap: 10, marginTop: 16 }}>
           {modes.map((m) => (
-            <Pressable key={m} onPress={() => setMode(mode === m ? null : m)} style={{ flex: 1, minHeight: 44, borderRadius: 10, backgroundColor: mode === m ? t.darkInk : 'transparent', borderWidth: 1.5, borderColor: t.darkInk, alignItems: 'center', justifyContent: 'center' }} accessibilityRole="button">
+            <Pressable key={m} onPress={() => open(m)} style={{ flex: 1, minHeight: 44, borderRadius: 10, backgroundColor: mode === m ? t.darkInk : 'transparent', borderWidth: 1.5, borderColor: t.darkInk, alignItems: 'center', justifyContent: 'center' }} accessibilityRole="button">
               <Text style={{ color: mode === m ? t.dark : t.darkInk, fontWeight: '800', fontSize: 16 }}>{m}하기</Text>
             </Pressable>
           ))}
@@ -81,6 +102,11 @@ export default function Points() {
               <Field label="은행" value={f.bank} onChangeText={set('bank')} />
               <Field label="계좌번호" value={f.account} onChangeText={set('account')} keyboardType="number-pad" />
               <Field label="예금주" value={f.holder} onChangeText={set('holder')} />
+              <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, marginTop: 12 }}>
+                <Switch value={remember} onValueChange={setRemember} trackColor={{ true: t.yel }} accessibilityLabel="다음에도 이 계좌 쓰기" />
+                <Text style={{ flex: 1, color: t.ink }}>다음에도 이 계좌 쓰기</Text>
+                {saved ? <Pressable onPress={forget} hitSlop={8} accessibilityRole="button"><Text style={{ color: t.red, fontWeight: '700' }}>저장한 계좌 지우기</Text></Pressable> : null}
+              </View>
             </>
           )}
           <Btn dark title={`${mode} 신청하기`} busy={busy} onPress={send} />

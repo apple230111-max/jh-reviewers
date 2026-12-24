@@ -113,13 +113,15 @@ export default function My() {
                 <Text style={{ fontWeight: '800', fontSize: 13, color: c.review_status === '공개' ? t.gold : c.review_status === '반려' ? t.red : t.mute }}>{c.review_status === '검토중' ? '검토 중' : c.review_status === '반려' ? '반려됨' : '공개 중'}</Text>
               </Pressable>
               {c.review_status === '반려' && c.review_note ? <Text style={{ color: t.red, marginTop: 4, fontSize: 14 }}>반려 사유: {c.review_note}</Text> : null}
+              <Muted style={{ fontSize: 13 }}>{c.fee_status === '무료' ? '비용: 첫 1건 무료' : c.fee_status === '차감' ? `비용: 적립금 ${(c.fee_amount ?? 0).toLocaleString('ko-KR')}원 사용` : c.fee_status === '미정' ? '비용: 담당자가 안내해 드려요' : '비용: 공개될 때 처리돼요'}</Muted>
               <View style={{ flexDirection: 'row', gap: 18, marginTop: 6 }}>
+                <Pressable onPress={() => router.push({ pathname: '/biz-applicants', params: { id: c.id } })} hitSlop={8} accessibilityRole="button"><Text style={{ color: t.ink, fontWeight: '800' }}>신청자 {counts[c.id] ?? 0}명 보기</Text></Pressable>
                 <Pressable onPress={() => router.push({ pathname: '/admin-campaign', params: { id: c.id } })} hitSlop={8} accessibilityRole="button"><Text style={{ color: t.gold, fontWeight: '700' }}>고치기</Text></Pressable>
                 <Pressable onPress={() => takeDown(c.id, c.title, counts[c.id] ?? 0)} hitSlop={8} accessibilityRole="button"><Text style={{ color: t.red, fontWeight: '700' }}>내리기</Text></Pressable>
               </View>
             </View>
           )) : <Muted style={{ marginTop: 8 }}>아직 올린 공고가 없어요.</Muted>}
-          <Muted style={{ marginTop: 8 }}>신청자 선정은 관리자와 상의해 진행해요.</Muted>
+          <Muted style={{ marginTop: 8 }}>신청자 보기에서 리뷰어를 직접 선정하고, 등록된 리뷰 주소도 볼 수 있어요.</Muted>
         </Box>
       ) : profile?.biz_status === '신청' ? (
         <Box><Muted>업체 가입 신청을 확인하고 있어요. 승인되면 여기서 공고를 올릴 수 있어요.</Muted></Box>
@@ -158,6 +160,7 @@ export default function My() {
               </Pressable>
             ) : null}
             {a.review_url ? <Muted style={{ marginTop: 8 }}>등록한 리뷰: {a.review_url}</Muted> : null}
+            {a.rewarded_at ? <Text style={{ color: t.gold, marginTop: 6, fontWeight: '700' }}>보상 적립금 {(a.reward_amount ?? 0).toLocaleString('ko-KR')}원을 받았어요</Text> : a.review_url ? <Muted style={{ marginTop: 6 }}>리뷰를 확인한 뒤 보상 적립금이 들어가요</Muted> : null}
             {a.status === '선정' && (dday(c?.review_due) ?? 1) < 0 && !a.review_url ? <Text style={{ color: t.red, marginTop: 6, fontSize: 13 }}>리뷰 마감일이 지났어요.</Text> : null}
           </Box>
         );

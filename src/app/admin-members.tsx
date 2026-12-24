@@ -43,7 +43,7 @@ export default function AdminMembers() {
   const qq = q.trim();
   const shown = list.filter((p) =>
     (filter === '전체' || (filter === '업체' && p.biz_status === '승인') || (filter === '승인 대기' && p.biz_status === '신청') || (filter === '리뷰어' && p.biz_status !== '승인' && !p.is_admin))
-    && (!qq || [p.name, p.phone, p.biz_name].join(' ').includes(qq)));
+    && (!qq || [p.name, p.phone, p.biz_name, p.biz_no].join(' ').includes(qq)));
   const kind = (p: Profile) => (p.is_admin ? '관리자' : p.biz_status === '승인' ? '업체' : p.biz_status === '신청' ? '업체 승인 대기' : '리뷰어');
 
   return (
@@ -62,7 +62,7 @@ export default function AdminMembers() {
               <Text style={{ color: t.ink, fontWeight: '800', flex: 1 }} numberOfLines={1}>{p.biz_name ? `${p.biz_name} · ` : ''}{p.name || '이름 없음'}</Text>
               <Text style={{ color: p.biz_status === '승인' ? t.gold : t.mute, fontWeight: '700', fontSize: 13 }}>{kind(p)}</Text>
             </View>
-            <Muted>{p.phone || '연락처 없음'} · 적립금 {won(bal[p.id] ?? 0)}</Muted>
+            <Muted>{p.phone || '연락처 없음'}{p.biz_no ? ` · 사업자 ${p.biz_no}` : ''} · 적립금 {won(bal[p.id] ?? 0)}</Muted>
             {p.id !== session?.user.id && !p.is_admin ? (
               <View style={{ flexDirection: 'row', gap: 18, marginTop: 6 }}>
                 {p.biz_status === '신청' ? <>

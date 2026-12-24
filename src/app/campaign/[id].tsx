@@ -20,6 +20,7 @@ export default function CampaignDetail() {
   const mine = myApps.find((a) => a.campaign_id === id);
   const [f, setF] = useState({ name: '', phone: '', blog: '', insta: '', visitors: '', message: '' });
   const [agree, setAgree] = useState(false);
+  const [agree3, setAgree3] = useState(false);
   const [err, setErr] = useState('');
   const [busy, setBusy] = useState(false);
 
@@ -45,10 +46,11 @@ export default function CampaignDetail() {
     if (!f.blog.trim() && !f.insta.trim()) return fail('블로그 주소나 인스타그램 주소를 적어 주세요.');
     if (!/^[0-9\-\s+]{9,}$/.test(f.phone.trim())) return fail('연락처를 숫자로 입력해 주세요.');
     if (!agree) return fail('개인정보 수집·이용에 동의해 주세요.');
+    if (!agree3) return fail('업체(광고주)에게 신청 정보를 제공하는 데 동의해 주세요. 업체가 신청서를 보고 선정해요.');
     setBusy(true);
     const { error } = await supabase.from('applications').insert({
       campaign_id: c.id, user_id: session.user.id, name: f.name.trim(), phone: f.phone.trim(), blog: f.blog.trim(), insta: f.insta.trim(),
-      addr: c.kind === '배송형' ? profile?.addr ?? '' : '', visitors: f.visitors ? Number(f.visitors) : null, message: f.message.trim(),
+      addr: c.kind === '배송형' ? profile?.addr ?? '' : '', visitors: f.visitors ? Number(f.visitors) : null, message: f.message.trim(), biz_consent: true,
     });
     if (!error && profile && !profile.phone) {
       await supabase.from('profiles').update({ name: f.name.trim(), phone: f.phone.trim(), blog: f.blog.trim(), insta: f.insta.trim() }).eq('id', session.user.id);
@@ -115,7 +117,11 @@ export default function CampaignDetail() {
             <Field label="지원 동기 / 하고 싶은 말" value={f.message} onChangeText={set('message')} multiline placeholder="예: 이 지역에 살아서 자주 방문해요. 사진을 꼼꼼히 찍어 올릴게요." />
             <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, marginTop: 14 }}>
               <Switch value={agree} onValueChange={setAgree} trackColor={{ true: t.yel }} />
-              <Text style={{ flex: 1, color: t.mute, fontSize: 14 }}>개인정보(이름, 연락처, 블로그·인스타그램 주소)를 선정 안내 목적으로 수집·이용하고, 선정되면 체험 진행을 위해 해당 광고주에게 이름·연락처·배송 주소를 제공하는 데 동의합니다.</Text>
+              <Text style={{ flex: 1, color: t.mute, fontSize: 14 }}>(필수) 개인정보(이름, 연락처, 블로그·인스타그램 주소, 방문자·팔로워 수, 지원 동기)를 신청 접수와 선정 안내를 위해 수집·이용하는 데 동의합니다.</Text>
+            </View>
+            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, marginTop: 12 }}>
+              <Switch value={agree3} onValueChange={setAgree3} trackColor={{ true: t.yel }} />
+              <Text style={{ flex: 1, color: t.mute, fontSize: 14 }}>(필수) 선정과 체험 진행을 위해 이 공고를 올린 업체(광고주)에게 신청서 내용과 리뷰 주소, 선정 시 배송 주소를 제공하는 데 동의합니다. 보유 기간: 체험과 리뷰가 끝날 때까지.</Text>
             </View>
             {err ? <Text style={{ color: t.red, marginTop: 8 }}>{err}</Text> : null}
           </Box>
