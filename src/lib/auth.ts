@@ -3,7 +3,13 @@ import * as Crypto from 'expo-crypto';
 import * as Linking from 'expo-linking';
 import * as WebBrowser from 'expo-web-browser';
 import { Platform } from 'react-native';
-import { SUPABASE_ANON_KEY, SUPABASE_URL, supabase } from './supabase';
+import { DEMO, SUPABASE_ANON_KEY, SUPABASE_URL, supabase } from './supabase';
+
+/** 웹 미리보기: 실제 카카오·네이버 대신 예시 리뷰어 계정으로 로그인 */
+async function demoLogin() {
+  require('./demo').demoSignIn('reviewer');
+  return true;
+}
 
 WebBrowser.maybeCompleteAuthSession();
 
@@ -16,6 +22,7 @@ function param(url: string, key: string) {
 
 /** 카카오 로그인: Supabase 기본 카카오 연결을 사용 */
 export async function signInWithKakao() {
+  if (DEMO) return demoLogin();
   const redirectTo = Linking.createURL('auth');
   const { data, error } = await supabase.auth.signInWithOAuth({
     provider: 'kakao',
@@ -33,6 +40,7 @@ export async function signInWithKakao() {
 
 /** 네이버 로그인: supabase/functions/naver-auth 함수를 거쳐 로그인 */
 export async function signInWithNaver() {
+  if (DEMO) return demoLogin();
   if (!NAVER_CLIENT_ID) throw new Error('네이버 로그인 설정이 아직 안 되어 있어요.');
   const state = Crypto.randomUUID();
   const callback = `${SUPABASE_URL}/functions/v1/naver-auth/callback`;

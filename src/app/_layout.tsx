@@ -1,7 +1,9 @@
 import { Stack } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import React from 'react';
+import { View } from 'react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
+import { DEMO } from '../lib/supabase';
 import { StoreProvider } from '../lib/store';
 import { useTheme } from '../lib/theme';
 
@@ -35,12 +37,17 @@ function Nav() {
   );
 }
 
+function DemoApp() {
+  const { DemoChrome } = require('../components/DemoChrome');
+  return <View style={{ flex: 1 }}><DemoChrome /><View style={{ flex: 1 }}><Nav /></View></View>;
+}
+
 export default function Root() {
   return (
     <SafeAreaProvider>
       <StoreProvider>
         <StatusBar style="auto" />
-        <Nav />
+        {DEMO ? <DemoApp /> : <Nav />}
       </StoreProvider>
     </SafeAreaProvider>
   );
