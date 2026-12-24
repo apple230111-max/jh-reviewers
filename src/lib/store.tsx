@@ -1,6 +1,6 @@
 import type { Session } from '@supabase/supabase-js';
 import React, { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
-import type { Application, Campaign, Notice, Profile } from './data';
+import type { Ad, Application, Campaign, Notice, Profile } from './data';
 import { supabase } from './supabase';
 
 interface Store {
@@ -20,6 +20,8 @@ interface Store {
   myApps: Application[];
   likes: Set<string>;
   notices: Notice[];
+  /** 홈 배너 광고 (관리자에게는 숨긴 광고도 옴) */
+  ads: Ad[];
   error: string | null;
   refresh: () => Promise<void>;
   toggleLike: (id: string) => Promise<void>;
@@ -43,6 +45,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
   const [myApps, setMyApps] = useState<Application[]>([]);
   const [likes, setLikes] = useState<Set<string>>(new Set());
   const [notices, setNotices] = useState<Notice[]>([]);
+  const [ads, setAds] = useState<Ad[]>([]);
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
@@ -60,11 +63,13 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
 
   const refresh = useCallback(async () => {
     try {
-      const [c, n, k] = await Promise.all([
+      const [c, n, k, ad] = await Promise.all([
         supabase.from('campaigns').select('*').order('deadline'),
         supabase.from('notices').select('*').order('created_at', { ascending: false }),
         supabase.rpc('campaign_counts'),
+        supabase.from('ads').select('*').order('created_at', { ascending: false }),
       ]);
+      setAds((ad.data as Ad[]) ?? []);
       if (c.error) throw c.error;
       setCampaigns((c.data as Campaign[]) ?? []);
       setNotices((n.data as Notice[]) ?? []);
@@ -128,8 +133,8 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
   );
 
   const value = useMemo<Store>(
-    () => ({ ready, session, profile, isAdmin: !!profile?.is_admin, isBusiness: profile?.biz_status === '승인', campaigns, ownCampaigns, bizApps, pendingCampaigns, counts, myApps, likes, notices, error, refresh, toggleLike, saveProfile }),
-    [ready, session, profile, campaigns, ownCampaigns, bizApps, pendingCampaigns, counts, myApps, likes, notices, error, refresh, toggleLike, saveProfile],
+    () => ({ ready, session, profile, isAdmin: !!profile?.is_admin, isBusiness: profile?.biz_status === '승인', campaigns, ownCampaigns, bizApps, pendingCampaigns, counts, myApps, likes, notices, ads, error, refresh, toggleLike, saveProfile }),
+    [ready, session, profile, campaigns, ownCampaigns, bizApps, pendingCampaigns, counts, myApps, likes, notices, ads, error, refresh, toggleLike, saveProfile],
   );
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
 }

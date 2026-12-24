@@ -14,6 +14,7 @@ export interface Application {
   review_at: string | null; created_at: string; biz_consent?: boolean; reward_amount?: number; rewarded_at?: string | null;
 }
 export interface Profile { id: string; name: string; phone: string; blog: string; insta: string; addr: string; is_admin: boolean; biz_status?: '' | '신청' | '승인' | '거절'; biz_name?: string; biz_no?: string; free_review?: '' | '신청' | '완료'; free_review_at?: string | null; bank?: string; account_no?: string; holder?: string }
+export interface Ad { id: string; title: string; image_url: string; link_url: string; active: boolean; sort: number; created_at: string }
 export interface Notice { id: string; title: string; body: string; banner: boolean; created_at: string }
 export interface Inquiry { id: string; company: string; person: string; phone: string; category: string; kind: string; message: string; created_at: string }
 

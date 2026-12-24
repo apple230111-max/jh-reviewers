@@ -1,7 +1,8 @@
 import { Ionicons } from '@expo/vector-icons';
+import { Image } from 'expo-image';
 import { router } from 'expo-router';
 import React, { useMemo, useState } from 'react';
-import { FlatList, Pressable, RefreshControl, ScrollView, StyleSheet, Text, TextInput, useWindowDimensions, View } from 'react-native';
+import { FlatList, Linking, Pressable, RefreshControl, ScrollView, StyleSheet, Text, TextInput, useWindowDimensions, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { CampaignCard } from '../../components/CampaignCard';
 import { Chip, Empty } from '../../components/ui';
@@ -16,7 +17,7 @@ export default function Home() {
   const t = useTheme();
   const ins = useSafeAreaInsets();
   const { width } = useWindowDimensions();
-  const { campaigns, counts, notices, profile, session, refresh, ready, error, isBusiness } = useStore();
+  const { campaigns, counts, notices, ads, profile, session, refresh, ready, error, isBusiness } = useStore();
   const { unseen } = useNotifications();
   const [q, setQ] = useState('');
   const [kind, setKind] = useState<string>('전체');
@@ -44,6 +45,7 @@ export default function Home() {
 
   const hot = campaigns.filter((c) => { const n = dday(c.deadline); return n != null && n >= 0 && n <= 3; });
   const banners = notices.filter((n) => n.banner);
+  const liveAds = ads.filter((a) => a.active);
   const cycle = <T,>(arr: readonly T[], v: T) => arr[(arr.indexOf(v) + 1) % arr.length];
 
   const header = (
@@ -88,10 +90,17 @@ export default function Home() {
         <Chip label={chan || '모든 채널'} on={!!chan} onPress={() => setChan(cycle(['', ...CHANNELS], chan))} />
         <Chip label={SORTS.find((x) => x[0] === sort)![1]} onPress={() => setSort(cycle(SORTS.map((x) => x[0]), sort))} />
       </ScrollView>
-      {banners.length ? (
-        <ScrollView horizontal pagingEnabled showsHorizontalScrollIndicator={false} contentContainerStyle={{ paddingHorizontal: 16, gap: 10 }}>
+      {banners.length || liveAds.length ? (
+        <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ paddingHorizontal: 16, gap: 10 }}>
+          {liveAds.map((a) => (
+            <Pressable key={a.id} onPress={() => (/^https:\/\//.test(a.link_url) ? Linking.openURL(a.link_url) : null)} disabled={!a.link_url}
+              style={[st.ad, { width: width - 48 }]} accessibilityRole={a.link_url ? 'link' : 'image'} accessibilityLabel={`광고 ${a.title}`}>
+              <Image source={{ uri: a.image_url }} style={{ width: '100%', height: '100%' }} contentFit="cover" />
+              <Text style={st.adTag}>광고</Text>
+            </Pressable>
+          ))}
           {banners.map((b) => (
-            <Pressable key={b.id} onPress={() => router.push('/notices')} style={[st.banner, { width: width - 48 }]}>
+            <Pressable key={b.id} onPress={() => router.push('/notices')} style={[st.banner, { width: width - 48 }, liveAds.length ? { height: (width - 48) / 3 } : null]}>
               <Text style={{ color: '#f3d27a', fontWeight: '700', fontSize: 16 }} numberOfLines={1}>{b.title}</Text>
               <Text style={{ color: '#d9cfb8', fontSize: 13, marginTop: 2 }} numberOfLines={1}>{b.body.split('\n')[0]}</Text>
             </Pressable>
@@ -150,6 +159,8 @@ const st = StyleSheet.create({
   seg: { flexDirection: 'row', borderBottomWidth: 1 },
   segBtn: { flex: 1, alignItems: 'center', paddingVertical: 12, minHeight: 48, borderBottomWidth: 3, borderBottomColor: 'transparent' },
   hscroll: { paddingHorizontal: 16, paddingVertical: 12 },
+  ad: { aspectRatio: 3, borderRadius: 14, overflow: 'hidden', backgroundColor: '#e9e1cf' },
+  adTag: { position: 'absolute', top: 8, right: 8, backgroundColor: 'rgba(0,0,0,0.55)', color: '#fff', fontSize: 11, fontWeight: '700', paddingHorizontal: 7, paddingVertical: 2, borderRadius: 6, overflow: 'hidden' },
   banner: { backgroundColor: '#1a1408', borderRadius: 14, padding: 16, minHeight: 72, justifyContent: 'center' },
   sect: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'baseline', paddingHorizontal: 16, paddingTop: 18 },
   sectTitle: { fontSize: 19, fontWeight: '700' },

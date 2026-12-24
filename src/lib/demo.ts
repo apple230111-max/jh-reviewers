@@ -56,6 +56,7 @@ const db: Record<string, Row[]> = {
     { id: 'l3', user_id: 'demo-business', amount: -50000, kind: '모집 사용', memo: '예시카페 가을 메뉴 체험', request_id: null, created_at: ago(30) },
   ],
   app_settings: [{ key: 'campaign_fee', value: '' }],
+  ads: [{ id: 'ad1', title: '예시카페 겨울 신메뉴 오픈', image_url: "data:image/svg+xml;utf8,%3Csvg%20xmlns%3D%27http%3A//www.w3.org/2000/svg%27%20width%3D%271200%27%20height%3D%27400%27%3E%3Cdefs%3E%3ClinearGradient%20id%3D%27g%27%20x1%3D%270%27%20x2%3D%271%27%3E%3Cstop%20offset%3D%270%27%20stop-color%3D%27%23e9c25a%27/%3E%3Cstop%20offset%3D%271%27%20stop-color%3D%27%23d98b3a%27/%3E%3C/linearGradient%3E%3C/defs%3E%3Crect%20width%3D%271200%27%20height%3D%27400%27%20fill%3D%27url%28%23g%29%27/%3E%3Ctext%20x%3D%2770%27%20y%3D%27175%27%20font-family%3D%27sans-serif%27%20font-size%3D%2770%27%20font-weight%3D%27800%27%20fill%3D%27%231a1408%27%3E%EC%98%88%EC%8B%9C%EC%B9%B4%ED%8E%98%20%EA%B2%A8%EC%9A%B8%20%EC%8B%A0%EB%A9%94%EB%89%B4%20%EC%98%A4%ED%94%88%3C/text%3E%3Ctext%20x%3D%2770%27%20y%3D%27265%27%20font-family%3D%27sans-serif%27%20font-size%3D%2744%27%20fill%3D%27%231a1408%27%3E%EB%B0%B0%EB%84%88%20%EA%B4%91%EA%B3%A0%20%EC%98%88%EC%8B%9C%20%C2%B7%201200%C3%97400%3C/text%3E%3C/svg%3E", link_url: 'https://example.com', active: true, sort: 0, created_at: ago(1) }],
   point_requests: [
     { id: 'r1', user_id: 'demo-business', type: '충전', amount: 200000, depositor: '예시카페', bank: '', account: '', holder: '', status: '대기', admin_memo: '', created_at: ago(1), done_at: null },
   ],
@@ -102,6 +103,7 @@ function visible(table: string, r: Row) {
   if (table === 'likes') return r.user_id === me();
   if (table === 'profiles') return r.id === me() || isAdmin();
   if (table === 'inquiries') return isAdmin();
+  if (table === 'ads') return r.active || isAdmin();
   if (table === 'campaigns') return r.review_status === '공개' || r.owner_id === me() || isAdmin();
   return true;
 }
@@ -111,7 +113,7 @@ function beforeInsert(table: string, r: Row): string | null {
     if (!isAdmin() && !isBiz()) return '관리자나 승인된 업체만 공고를 올릴 수 있어요.';
     if (!isAdmin()) { r.review_status = '검토중'; r.owner_id = me(); r.fee_status = ''; r.fee_amount = 0; r.review_note = ''; const e = needCheck(r, true); if (e) return e; } else r.review_status ??= '공개';
   }
-  if (table === 'notices' || table === 'points_ledger' || table === 'app_settings') { if (!isAdmin()) return '관리자만 할 수 있어요.'; }
+  if (table === 'notices' || table === 'points_ledger' || table === 'app_settings' || table === 'ads') { if (!isAdmin()) return '관리자만 할 수 있어요.'; }
   if (table === 'applications' && db.campaigns.find((c) => c.id === r.campaign_id)?.review_status !== '공개') return '신청할 수 없는 공고예요.';
   if (table === 'applications') {
     r.status = '접수'; r.review_url = null; r.review_at = null; r.reward_amount = 0; r.rewarded_at = null; r.biz_consent = !!r.biz_consent;
@@ -214,7 +216,7 @@ class Q implements PromiseLike<any> {
       if (this.table === 'point_requests' && !isAdmin()) return { data: [], error: null };
       if (this.table === 'profiles' && !isAdmin()) rows = rows.filter((r) => r.id === me());
       if (this.table === 'campaigns' && !isAdmin()) rows = rows.filter((r) => r.owner_id === me() && isBiz());
-      if (this.table === 'app_settings' && !isAdmin()) return { data: [], error: null };
+      if (['app_settings', 'ads'].includes(this.table) && !isAdmin()) return { data: [], error: null };
       let fail: string | null = null;
       rows.forEach((r) => {
         const old = { ...r }; Object.assign(r, this.payload); afterUpdate(this.table, old, r);
@@ -227,7 +229,7 @@ class Q implements PromiseLike<any> {
     if (this.op === 'delete') {
       if (this.table === 'applications' && !isAdmin()) rows = rows.filter((r) => r.user_id === me() && r.status === '접수');
       else if (this.table === 'campaigns' && !isAdmin()) rows = rows.filter((r) => r.owner_id === me() && isBiz() && !db.applications.some((a) => a.campaign_id === r.id));
-      else if (['notices', 'inquiries'].includes(this.table) && !isAdmin()) rows = [];
+      else if (['notices', 'inquiries', 'ads'].includes(this.table) && !isAdmin()) rows = [];
       db[this.table] = T.filter((r) => !rows.includes(r));
       return this.finish(rows);
     }

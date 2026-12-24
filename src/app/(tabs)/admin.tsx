@@ -2,6 +2,7 @@ import { router, useFocusEffect } from 'expo-router';
 import React, { useCallback, useState } from 'react';
 import { Alert, Linking, Pressable, ScrollView, Switch, Text, TextInput, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { AdsAdmin } from '../../components/AdsAdmin';
 import { ApplicantCard } from '../../components/ApplicantCard';
 import { Box, Btn, Empty, Field, Muted } from '../../components/ui';
 import type { Application, Campaign, Inquiry, Profile } from '../../lib/data';
@@ -162,6 +163,8 @@ export default function Admin() {
       <Box title="적립금 관리">
         <Btn dark title="충전·출금 신청 처리, 적립금 지급" onPress={() => router.push('/admin-points')} />
       </Box>
+
+      <AdsAdmin />
 
       <Box title="공지사항 올리기">
         <Field label="제목" value={nt.title} onChangeText={(v) => setNt((o) => ({ ...o, title: v }))} />
