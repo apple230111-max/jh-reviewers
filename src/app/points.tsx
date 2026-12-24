@@ -13,7 +13,7 @@ const won = (n: number) => `${n.toLocaleString('ko-KR')}원`;
 /** 적립금: 잔액, 충전·출금 신청, 내역. 돈은 계좌이체로 오가고 관리자가 확인 후 반영합니다. */
 export default function Points() {
   const t = useTheme();
-  const { session, isBusiness, isAdmin, profile, refresh } = useStore();
+  const { session, isBusiness, isAdmin, profile, refresh, myApps } = useStore();
   // 리뷰어는 출금만, 업체(와 관리자)는 충전과 출금 둘 다
   const modes = (isBusiness || isAdmin ? ['충전', '출금'] : ['출금']) as ('충전' | '출금')[];
   const [list, setList] = useState<Entry[]>([]);
@@ -50,6 +50,9 @@ export default function Points() {
 
   const balance = list.reduce((s, e) => s + e.amount, 0);
   const pendingOut = reqs.filter((r) => r.type === '출금' && r.status === '대기').reduce((s, r) => s + r.amount, 0);
+  // 리뷰 등록 전인 공고의 적립금은 출금할 수 없음
+  const locked = myApps.filter((a) => a.status === '선정' && a.rewarded_at && !a.review_url).reduce((s, a) => s + (a.reward_amount ?? 0), 0);
+  const canOut = Math.max(balance - pendingOut - locked, 0);
 
   const send = async () => {
     const amount = Number(f.amount.replace(/[^0-9]/g, ''));
@@ -57,7 +60,7 @@ export default function Points() {
     if (mode === '출금' && amount < 10000) return Alert.alert('출금은 1만 원 이상부터 신청할 수 있어요.');
     if (mode === '충전' && !f.depositor.trim()) return Alert.alert('입금자명을 입력해 주세요.');
     if (mode === '출금' && (!f.bank.trim() || !f.account.trim() || !f.holder.trim())) return Alert.alert('은행, 계좌번호, 예금주를 입력해 주세요.');
-    if (mode === '출금' && amount > balance - pendingOut) return Alert.alert('출금할 수 있는 적립금보다 많아요.');
+    if (mode === '출금' && amount > canOut) return Alert.alert('출금할 수 있는 적립금보다 많아요.', locked ? `리뷰를 등록하기 전인 적립금 ${won(locked)}은 출금할 수 없어요. 지금 출금할 수 있는 금액은 ${won(canOut)}이에요.` : undefined);
     setBusy(true);
     const { error } = await supabase.from('point_requests').insert({
       user_id: session!.user.id, type: mode, amount,
@@ -83,6 +86,8 @@ export default function Points() {
         <Text style={{ color: t.darkInk, opacity: 0.8 }}>내 적립금</Text>
         <Text style={{ color: t.darkInk, fontSize: 32, fontWeight: '900', marginTop: 4 }}>{won(balance)}</Text>
         {pendingOut ? <Text style={{ color: t.darkInk, opacity: 0.8, marginTop: 4 }}>출금 처리 중 {won(pendingOut)}</Text> : null}
+        {locked ? <Text style={{ color: t.darkInk, opacity: 0.8, marginTop: 4 }}>리뷰 등록 전 {won(locked)} · 리뷰를 올리면 출금할 수 있어요</Text> : null}
+        {locked || pendingOut ? <Text style={{ color: t.darkInk, fontWeight: '800', marginTop: 4 }}>지금 출금 가능 {won(canOut)}</Text> : null}
         <View style={{ flexDirection: 'row', gap: 10, marginTop: 16 }}>
           {modes.map((m) => (
             <Pressable key={m} onPress={() => open(m)} style={{ flex: 1, minHeight: 44, borderRadius: 10, backgroundColor: mode === m ? t.darkInk : 'transparent', borderWidth: 1.5, borderColor: t.darkInk, alignItems: 'center', justifyContent: 'center' }} accessibilityRole="button">

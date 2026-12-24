@@ -15,6 +15,7 @@ export default function Admin() {
   const ins = useSafeAreaInsets();
   const { isAdmin, campaigns, notices, refresh, pendingCampaigns } = useStore();
   const [bizReq, setBizReq] = useState<Profile[]>([]);
+  const [freeReq, setFreeReq] = useState<Profile[]>([]);
   const [notes, setNotes] = useState<Record<string, string>>({});
   const [apps, setApps] = useState<Application[]>([]);
   const [inq, setInq] = useState<Inquiry[]>([]);
@@ -23,11 +24,13 @@ export default function Admin() {
 
   const load = useCallback(async () => {
     if (!isAdmin) return;
-    const [a, i, b] = await Promise.all([
+    const [a, i, b, fr] = await Promise.all([
       supabase.from('applications').select('*').order('created_at', { ascending: false }),
       supabase.from('inquiries').select('*').order('created_at', { ascending: false }),
       supabase.from('profiles').select('*').eq('biz_status', '신청'),
+      supabase.from('profiles').select('*').eq('free_review', '신청'),
     ]);
+    setFreeReq((fr.data as Profile[]) ?? []);
     setBizReq((b.data as Profile[]) ?? []);
     setApps((a.data as Application[]) ?? []);
     setInq((i.data as Inquiry[]) ?? []);
@@ -37,8 +40,8 @@ export default function Admin() {
   if (!isAdmin) return <View style={{ flex: 1, backgroundColor: t.bg, paddingTop: ins.top + 80 }}><Empty text="관리자 계정만 볼 수 있어요." /></View>;
 
   const feePreview = (c: Campaign) => (c.reward_points ? `리뷰어 1명 적립금 ${c.reward_points.toLocaleString('ko-KR')}원 · 선정 때 업체 적립금에서 넘어가요` : '리뷰어 적립금 없음 (제품·서비스만 제공)');
-  // 회사가 올린 공고(업체 적립금이 넘어가지 않는 공고)만 관리자가 리뷰 확인 후 지급
-  const pendingRewards = apps.filter((a) => a.status === '선정' && a.review_url && !a.rewarded_at && !campaigns.find((x) => x.id === a.campaign_id)?.reward_points);
+  // 회사가 올린 공고(올린 업체가 없는 공고)만 관리자가 리뷰 확인 후 지급
+  const pendingRewards = apps.filter((a) => a.status === '선정' && a.review_url && !a.rewarded_at && !campaigns.find((x) => x.id === a.campaign_id)?.owner_id);
   const updApp = (n: Application) => setApps((L) => L.map((x) => (x.id === n.id ? n : x)));
   const del = (table: 'campaigns' | 'notices', id: string, label: string) =>
     Alert.alert(`${label} 삭제`, '삭제하면 되돌릴 수 없어요. 삭제할까요?', [
@@ -50,6 +53,15 @@ export default function Admin() {
     if (error) return Alert.alert('저장하지 못했어요', error.message);
     setBizReq((L) => L.filter((x) => x.id !== p.id));
   };
+  const freeDone = (p: Profile) =>
+    Alert.alert('무료 1건 완료', `${p.biz_name || p.name}님의 무료 리뷰 1건을 진행 완료로 표시할까요?`, [
+      { text: '아니요', style: 'cancel' },
+      { text: '완료', onPress: async () => {
+        const { error } = await supabase.from('profiles').update({ free_review: '완료' }).eq('id', p.id);
+        if (error) return Alert.alert('저장하지 못했어요', error.message);
+        setFreeReq((L) => L.filter((x) => x.id !== p.id));
+      } },
+    ]);
   const review = (c: Campaign, review_status: '공개' | '반려') => {
     const note = (notes[c.id] ?? '').trim();
     if (review_status === '반려' && !note) return Alert.alert('반려 사유를 적어 주세요', '업체에게 알림으로 전달돼요.');
@@ -80,7 +92,7 @@ export default function Admin() {
           {bizReq.map((p) => (
             <View key={p.id} style={{ paddingVertical: 8, borderBottomWidth: 1, borderBottomColor: t.line }}>
               <Text style={{ color: t.ink, fontWeight: '700' }}>{p.biz_name || '업체명 없음'} · {p.name}</Text>
-              <Muted>연락처 {p.phone || '없음'} · 사업자등록번호 {p.biz_no || '없음'}</Muted>
+              <Muted>연락처 {p.phone || '없음'} · 사업자등록번호 {p.biz_no || '없음'}{p.free_review === '신청' ? ' · 무료 1건 신청' : ''}</Muted>
               <View style={{ flexDirection: 'row', gap: 16, marginTop: 6 }}>
                 <Pressable onPress={() => setBiz(p, '승인')} hitSlop={8}><Text style={{ color: t.gold, fontWeight: '800' }}>승인</Text></Pressable>
                 <Pressable onPress={() => setBiz(p, '거절')} hitSlop={8}><Text style={{ color: t.red, fontWeight: '700' }}>거절</Text></Pressable>
@@ -89,6 +101,16 @@ export default function Admin() {
           ))}
         </Box>
       ) : null}
+
+      <Box title={`무료 리뷰 1건 신청 · ${freeReq.length}건`}>
+        {freeReq.length ? freeReq.map((p) => (
+          <View key={p.id} style={{ paddingVertical: 8, borderBottomWidth: 1, borderBottomColor: t.line }}>
+            <Text style={{ color: t.ink, fontWeight: '700' }}>{p.biz_name || '업체명 없음'} · {p.name}{p.biz_status !== '승인' ? ` (${p.biz_status || '일반'} 회원)` : ''}</Text>
+            <Muted>{p.phone || '연락처 없음'} · 담당자가 연락해 무료 1건을 직접 진행해 주세요</Muted>
+            <Pressable onPress={() => freeDone(p)} hitSlop={8} style={{ marginTop: 6 }} accessibilityRole="button"><Text style={{ color: t.gold, fontWeight: '800' }}>진행 완료로 표시</Text></Pressable>
+          </View>
+        )) : <Muted>새 신청이 없어요.</Muted>}
+      </Box>
 
       {pendingCampaigns.length ? (
         <Box title={`검토할 업체 공고 · ${pendingCampaigns.length}건`}>

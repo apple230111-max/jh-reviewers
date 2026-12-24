@@ -62,7 +62,7 @@ export default function AdminMembers() {
               <Text style={{ color: t.ink, fontWeight: '800', flex: 1 }} numberOfLines={1}>{p.biz_name ? `${p.biz_name} · ` : ''}{p.name || '이름 없음'}</Text>
               <Text style={{ color: p.biz_status === '승인' ? t.gold : t.mute, fontWeight: '700', fontSize: 13 }}>{kind(p)}</Text>
             </View>
-            <Muted>{p.phone || '연락처 없음'}{p.biz_no ? ` · 사업자 ${p.biz_no}` : ''} · 적립금 {won(bal[p.id] ?? 0)}</Muted>
+            <Muted>{p.phone || '연락처 없음'}{p.biz_no ? ` · 사업자 ${p.biz_no}` : ''} · 적립금 {won(bal[p.id] ?? 0)}{p.free_review ? ` · 무료 1건 ${p.free_review}` : ''}</Muted>
             {p.id !== session?.user.id && !p.is_admin ? (
               <View style={{ flexDirection: 'row', gap: 18, marginTop: 6 }}>
                 {p.biz_status === '신청' ? <>

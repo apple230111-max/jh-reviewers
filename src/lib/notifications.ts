@@ -36,6 +36,7 @@ export function useNotifications() {
     // 업체 회원 알림: 가입 승인, 공고 공개·반려
     if (profile?.biz_status === '승인') L.push({ key: 'biz-ok', title: '업체 회원으로 승인되었어요', body: '내 활동 탭에서 모집 공고를 올릴 수 있어요.' });
     if (profile?.biz_status === '거절') L.push({ key: 'biz-no', title: '업체 가입이 승인되지 않았어요', body: '더보기 > 업체 가입·입점 문의에서 다시 신청할 수 있어요.' });
+    if (profile?.free_review === '완료') L.push({ key: 'free-done', title: '무료 리뷰 1건 진행 완료', body: '리뷰어스가 무료 1건을 진행했어요.' });
     for (const c of ownCampaigns) {
       if (c.review_status === '공개') L.push({ key: 'pub-' + c.id, title: '공고가 공개되었어요', body: c.title, campaignId: c.id });
       if (c.review_status === '반려') L.push({ key: `rej-${c.id}-${c.review_note ?? ''}`, title: '공고가 반려되었어요', body: c.review_note ? `${c.title} · 사유: ${c.review_note}` : c.title });

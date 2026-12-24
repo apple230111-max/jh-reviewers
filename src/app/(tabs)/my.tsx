@@ -122,6 +122,13 @@ export default function My() {
             </View>
           )) : <Muted style={{ marginTop: 8 }}>아직 올린 공고가 없어요.</Muted>}
           <Muted style={{ marginTop: 8 }}>신청자 보기에서 리뷰어를 직접 선정하고, 등록된 리뷰 주소도 볼 수 있어요.</Muted>
+          <View style={{ marginTop: 10, padding: 12, borderRadius: 12, backgroundColor: t.soft }}>
+            {profile?.free_review === '완료' ? <Text style={{ color: t.ink }}>무료 리뷰 1건: 진행 완료</Text>
+              : profile?.free_review === '신청' ? <Text style={{ color: t.ink }}>무료 리뷰 1건: 신청됨 · 담당자가 직접 진행해 드려요</Text>
+              : <Pressable onPress={async () => { await supabase.from('profiles').update({ free_review: '신청' }).eq('id', session.user.id); await refresh(); Alert.alert('무료 리뷰 1건을 신청했어요', '담당자가 연락드릴게요.'); }} accessibilityRole="button">
+                  <Text style={{ color: t.ink, fontWeight: '800' }}>첫 리뷰 1건 무료 신청하기 ›</Text>
+                </Pressable>}
+          </View>
         </Box>
       ) : profile?.biz_status === '신청' ? (
         <Box><Muted>업체 가입 신청을 확인하고 있어요. 승인되면 여기서 공고를 올릴 수 있어요.</Muted></Box>

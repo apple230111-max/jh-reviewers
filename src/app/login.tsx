@@ -1,7 +1,7 @@
 import * as AppleAuthentication from 'expo-apple-authentication';
 import { router, Stack, useLocalSearchParams } from 'expo-router';
 import React, { useEffect, useState } from 'react';
-import { ActivityIndicator, Alert, Platform, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { ActivityIndicator, Alert, Platform, Pressable, ScrollView, StyleSheet, Switch, Text, View } from 'react-native';
 import { Field, Muted } from '../components/ui';
 import { appleAvailable, signInWithApple, signInWithKakao, signInWithNaver } from '../lib/auth';
 import { configured, DEMO, supabase } from '../lib/supabase';
@@ -21,6 +21,7 @@ export default function Login() {
   const [bizName, setBizName] = useState('');
   const [bizPhone, setBizPhone] = useState('');
   const [bizNo, setBizNo] = useState('');
+  const [freeReq, setFreeReq] = useState(true);
   useEffect(() => { appleAvailable().then(setApple); }, []);
 
   const run = async (name: string, fn: () => Promise<boolean>) => {
@@ -37,14 +38,15 @@ export default function Login() {
           const { data } = await supabase.auth.getUser();
           const uid = data.user?.id;
           if (uid) {
-            const { data: p } = await supabase.from('profiles').select('biz_status').eq('id', uid).maybeSingle();
+            const { data: p } = await supabase.from('profiles').select('biz_status, free_review').eq('id', uid).maybeSingle();
             const cur = (p as { biz_status?: string } | null)?.biz_status ?? '';
+            if (freeReq && !(p as { free_review?: string } | null)?.free_review) await supabase.from('profiles').update({ free_review: '신청' }).eq('id', uid);
             if (cur === '' || cur === '거절') await supabase.from('profiles').update({ biz_status: '신청', biz_name: bizName.trim(), phone: bizPhone.trim(), biz_no: fmtBizNo(bizNo) }).eq('id', uid);
           }
         }
         await refresh();
         router.back();
-        if (asBiz) Alert.alert('업체 가입 신청을 받았어요', '관리자가 확인하고 승인하면, 내 활동 탭에서 모집 공고를 올릴 수 있어요.');
+        if (asBiz) Alert.alert('업체 가입 신청을 받았어요', `관리자가 확인하고 승인하면, 내 활동 탭에서 모집 공고를 올릴 수 있어요.${freeReq ? '\n무료 리뷰 1건도 신청되었어요. 담당자가 연락드릴게요.' : ''}`);
       }
     } catch (e: any) {
       Alert.alert('로그인하지 못했어요', e?.message ?? '잠시 후 다시 시도해 주세요.');
@@ -76,7 +78,14 @@ export default function Login() {
               <Field label="업체명" value={bizName} onChangeText={setBizName} placeholder="예: 미사 브런치 카페" />
               <Field label="담당자 연락처" value={bizPhone} onChangeText={setBizPhone} keyboardType="phone-pad" placeholder="예: 010-1234-5678" autoComplete="tel" />
               <Field label="사업자등록번호" value={bizNo} onChangeText={setBizNo} keyboardType="number-pad" placeholder="예: 123-45-67890" />
-              <Muted style={{ marginTop: 6 }}>관리자가 확인한 뒤 승인하면 공고를 올릴 수 있어요. 처음 가입한 업체는 블로그 1건이 무료예요.</Muted>
+              <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, marginTop: 14, padding: 12, borderRadius: 12, backgroundColor: t.soft }}>
+                <Switch value={freeReq} onValueChange={setFreeReq} trackColor={{ true: t.yel }} accessibilityLabel="첫 리뷰 1건 무료 신청" />
+                <View style={{ flex: 1 }}>
+                  <Text style={{ color: t.ink, fontWeight: '800' }}>첫 리뷰 1건 무료 신청</Text>
+                  <Text style={{ color: t.mute, fontSize: 13, marginTop: 2 }}>처음 가입한 업체는 블로그 리뷰 1건을 리뷰어스가 무료로 진행해 드려요. 담당자가 연락드려요.</Text>
+                </View>
+              </View>
+              <Muted style={{ marginTop: 6 }}>관리자가 확인한 뒤 승인하면 공고를 올릴 수 있어요.</Muted>
             </>
           ) : null}
         </View>

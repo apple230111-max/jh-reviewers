@@ -13,6 +13,8 @@ export default function Inquiry() {
   const biz = profile?.biz_status ?? '';
   const [f, setF] = useState({ company: '', person: '', phone: '', category: '맛집', kind: '방문형', message: '' });
   const [bizNo, setBizNo] = useState('');
+  const canFree = !profile?.free_review;
+  const [freeReq, setFreeReq] = useState(true);
   const [agree, setAgree] = useState(false);
   const [busy, setBusy] = useState(false);
   const set = (k: keyof typeof f) => (v: string) => setF((o) => ({ ...o, [k]: v }));
@@ -31,6 +33,7 @@ export default function Inquiry() {
       await supabase.from('profiles').update({ biz_status: '신청', biz_name: f.company.trim(), phone: f.phone.trim(), biz_no: `${d.slice(0, 3)}-${d.slice(3, 5)}-${d.slice(5)}` }).eq('id', session.user.id);
       await refresh();
     }
+    if (canFree && freeReq) { await supabase.from('profiles').update({ free_review: '신청' }).eq('id', session.user.id); await refresh(); }
     Alert.alert('업체 가입 신청을 받았어요', biz === '승인' ? '담당자가 곧 연락드릴게요.' : '담당자가 확인하고 승인하면, 내 활동 탭에서 직접 공고를 올릴 수 있어요.');
     router.back();
   };
@@ -39,7 +42,7 @@ export default function Inquiry() {
       <ScrollView style={{ backgroundColor: t.bg }} contentContainerStyle={{ paddingBottom: 40 }} keyboardShouldPersistTaps="handled">
         <View style={{ margin: 16, marginBottom: 0, padding: 16, borderRadius: 14, backgroundColor: t.dark }}>
           <Text style={{ color: t.darkInk, fontSize: 17, fontWeight: '800' }}>처음 가입한 업체는 블로그 1건 무료</Text>
-          <Text style={{ color: t.darkInk, opacity: 0.85, marginTop: 6, fontSize: 14, lineHeight: 20 }}>업체로 가입하시면 블로그 체험단 1건을 한 번 무료로 진행해 드려요. 아래 문의를 남겨 주시면 담당자가 연락드릴게요.</Text>
+          <Text style={{ color: t.darkInk, opacity: 0.85, marginTop: 6, fontSize: 14, lineHeight: 20 }}>업체로 가입할 때 무료 1건을 신청하시면, 블로그 리뷰 1건을 리뷰어스가 직접 무료로 진행해 드려요.</Text>
         </View>
         {biz ? (
           <View style={{ marginHorizontal: 16, marginTop: 12, padding: 12, borderRadius: 12, backgroundColor: t.soft }}>
@@ -52,6 +55,12 @@ export default function Inquiry() {
           <Field label="담당자 이름" value={f.person} onChangeText={set('person')} />
           <Field label="연락처" value={f.phone} onChangeText={set('phone')} keyboardType="phone-pad" />
           {biz === '' || biz === '거절' ? <Field label="사업자등록번호" value={bizNo} onChangeText={setBizNo} keyboardType="number-pad" placeholder="예: 123-45-67890" /> : null}
+          {canFree ? (
+            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, marginTop: 14 }}>
+              <Switch value={freeReq} onValueChange={setFreeReq} trackColor={{ true: t.yel }} accessibilityLabel="첫 리뷰 1건 무료 신청" />
+              <Text style={{ flex: 1, color: t.ink, fontWeight: '700' }}>첫 리뷰 1건 무료 신청</Text>
+            </View>
+          ) : <Muted style={{ marginTop: 10 }}>무료 리뷰 1건: {profile?.free_review === '완료' ? '진행 완료' : '신청됨 · 담당자가 진행해 드려요'}</Muted>}
           <Text style={{ color: t.ink, fontWeight: '600', marginTop: 12 }}>분야</Text>
           <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ marginTop: 6 }}>
             {Object.keys(CATEGORIES).map((c) => <Chip key={c} label={c} on={f.category === c} onPress={() => set('category')(c)} />)}
