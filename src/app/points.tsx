@@ -21,6 +21,7 @@ export default function Points() {
   const [mode, setMode] = useState<'충전' | '출금' | null>(null);
   const [f, setF] = useState({ amount: '', depositor: '', bank: '', account: '', holder: '' });
   const [busy, setBusy] = useState(false);
+  const [held, setHeld] = useState(0);
   const [remember, setRemember] = useState(true);
   const saved = !!(profile?.bank && profile?.account_no);
   const set = (k: keyof typeof f) => (v: string) => setF((o) => ({ ...o, [k]: v }));
@@ -33,6 +34,8 @@ export default function Points() {
     ]);
     setList((l.data as Entry[]) ?? []);
     setReqs((r.data as Req[]) ?? []);
+    const h = await supabase.rpc('my_reserved');
+    setHeld(typeof h.data === 'number' ? h.data : 0);
   }, [session]);
   useEffect(() => { load(); }, [load]);
   // 출금을 열 때 저장해 둔 계좌를 자동으로 채움
@@ -52,7 +55,7 @@ export default function Points() {
   const pendingOut = reqs.filter((r) => r.type === '출금' && r.status === '대기').reduce((s, r) => s + r.amount, 0);
   // 리뷰 등록 전인 공고의 적립금은 출금할 수 없음
   const locked = myApps.filter((a) => a.status === '선정' && a.rewarded_at && !a.review_url).reduce((s, a) => s + (a.reward_amount ?? 0), 0);
-  const canOut = Math.max(balance - pendingOut - locked, 0);
+  const canOut = Math.max(balance - pendingOut - locked - held, 0);
 
   const send = async () => {
     const amount = Number(f.amount.replace(/[^0-9]/g, ''));
@@ -60,7 +63,7 @@ export default function Points() {
     if (mode === '출금' && amount < 10000) return Alert.alert('출금은 1만 원 이상부터 신청할 수 있어요.');
     if (mode === '충전' && !f.depositor.trim()) return Alert.alert('입금자명을 입력해 주세요.');
     if (mode === '출금' && (!f.bank.trim() || !f.account.trim() || !f.holder.trim())) return Alert.alert('은행, 계좌번호, 예금주를 입력해 주세요.');
-    if (mode === '출금' && amount > canOut) return Alert.alert('출금할 수 있는 적립금보다 많아요.', locked ? `리뷰를 등록하기 전인 적립금 ${won(locked)}은 출금할 수 없어요. 지금 출금할 수 있는 금액은 ${won(canOut)}이에요.` : undefined);
+    if (mode === '출금' && amount > canOut) return Alert.alert('출금할 수 있는 적립금보다 많아요.', held ? `모집 중인 공고에 묶인 적립금 ${won(held)}은 출금할 수 없어요. 지금 출금할 수 있는 금액은 ${won(canOut)}이에요.` : locked ? `리뷰를 등록하기 전인 적립금 ${won(locked)}은 출금할 수 없어요. 지금 출금할 수 있는 금액은 ${won(canOut)}이에요.` : undefined);
     setBusy(true);
     const { error } = await supabase.from('point_requests').insert({
       user_id: session!.user.id, type: mode, amount,
@@ -87,7 +90,8 @@ export default function Points() {
         <Text style={{ color: t.darkInk, fontSize: 32, fontWeight: '900', marginTop: 4 }}>{won(balance)}</Text>
         {pendingOut ? <Text style={{ color: t.darkInk, opacity: 0.8, marginTop: 4 }}>출금 처리 중 {won(pendingOut)}</Text> : null}
         {locked ? <Text style={{ color: t.darkInk, opacity: 0.8, marginTop: 4 }}>리뷰 등록 전 {won(locked)} · 리뷰를 올리면 출금할 수 있어요</Text> : null}
-        {locked || pendingOut ? <Text style={{ color: t.darkInk, fontWeight: '800', marginTop: 4 }}>지금 출금 가능 {won(canOut)}</Text> : null}
+        {held ? <Text style={{ color: t.darkInk, opacity: 0.8, marginTop: 4 }}>모집 중인 공고에 묶임 {won(held)}</Text> : null}
+        {locked || pendingOut || held ? <Text style={{ color: t.darkInk, fontWeight: '800', marginTop: 4 }}>지금 출금 가능 {won(canOut)}</Text> : null}
         <View style={{ flexDirection: 'row', gap: 10, marginTop: 16 }}>
           {modes.map((m) => (
             <Pressable key={m} onPress={() => open(m)} style={{ flex: 1, minHeight: 44, borderRadius: 10, backgroundColor: mode === m ? t.darkInk : 'transparent', borderWidth: 1.5, borderColor: t.darkInk, alignItems: 'center', justifyContent: 'center' }} accessibilityRole="button">

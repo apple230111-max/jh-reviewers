@@ -9,7 +9,7 @@ let seenCache: string[] | null = null;
 const listeners = new Set<(s: string[]) => void>();
 
 export function useNotifications() {
-  const { myApps, campaigns, notices, session, profile, ownCampaigns } = useStore();
+  const { myApps, campaigns, notices, session, profile, ownCampaigns, bizApps } = useStore();
   const [seen, setSeen] = useState<string[]>(seenCache ?? []);
   useEffect(() => {
     if (seenCache == null) AsyncStorage.getItem(KEY).then((v) => { seenCache = v ? JSON.parse(v) : []; listeners.forEach((f) => f(seenCache!)); }).catch(() => {});
@@ -38,12 +38,18 @@ export function useNotifications() {
     if (profile?.biz_status === '거절') L.push({ key: 'biz-no', title: '업체 가입이 승인되지 않았어요', body: '더보기 > 업체 가입·입점 문의에서 다시 신청할 수 있어요.' });
     if (profile?.free_review === '완료') L.push({ key: 'free-done', title: '무료 리뷰 1건 진행 완료', body: '리뷰어스가 무료 1건을 진행했어요.' });
     for (const c of ownCampaigns) {
+      const as = bizApps.filter((a) => a.campaign_id === c.id);
+      if (as.length) L.push({ key: `apps-${c.id}-${as.length}`, title: `새 신청자 · 모두 ${as.length}명`, body: `${c.title} · 신청자 보기에서 선정해 주세요`, campaignId: c.id });
+      for (const a of as) {
+        if (a.review_url) L.push({ key: 'rv-' + a.id, title: '리뷰가 올라왔어요', body: `${c.title} · ${a.name}님`, campaignId: c.id });
+        else if (a.status === '선정' && (dday(c.review_due) ?? 0) < 0) L.push({ key: 'late-' + a.id, title: '리뷰 마감이 지났어요', body: `${c.title} · ${a.name}님이 아직 리뷰를 올리지 않았어요. 선정을 취소하면 적립금이 돌아와요.`, campaignId: c.id });
+      }
       if (c.review_status === '공개') L.push({ key: 'pub-' + c.id, title: '공고가 공개되었어요', body: c.title, campaignId: c.id });
       if (c.review_status === '반려') L.push({ key: `rej-${c.id}-${c.review_note ?? ''}`, title: '공고가 반려되었어요', body: c.review_note ? `${c.title} · 사유: ${c.review_note}` : c.title });
     }
     for (const n of notices.slice(0, 3)) L.push({ key: 'not-' + n.id, title: '공지', body: n.title });
     return L;
-  }, [myApps, campaigns, notices, session, profile, ownCampaigns]);
+  }, [myApps, campaigns, notices, session, profile, ownCampaigns, bizApps]);
 
   const markAll = useCallback(() => {
     const next = [...new Set([...(seenCache ?? []), ...list.map((x) => x.key)])].slice(-500);

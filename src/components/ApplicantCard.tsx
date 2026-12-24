@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { Alert, Linking, Pressable, Text, TextInput, View } from 'react-native';
 import type { Application, Campaign, Status } from '../lib/data';
+import { dday } from '../lib/data';
 import { supabase } from '../lib/supabase';
 import { useTheme } from '../lib/theme';
 import { Muted } from './ui';
@@ -51,6 +52,7 @@ export function ApplicantCard({ a, c, canPay, onChange }: { a: Application; c?: 
       {a.insta ? link(a.insta) : null}
       <Muted>방문자·팔로워 {a.visitors ?? '-'}{a.addr ? ` · 주소 ${a.addr}` : ''} · {a.created_at.slice(0, 10)} 신청</Muted>
       {a.message ? <Text style={{ color: t.mute, marginTop: 2 }}>{a.message}</Text> : null}
+      {a.status === '선정' && !a.review_url && (dday(c?.review_due) ?? 0) < 0 ? <Text style={{ color: t.red, marginTop: 4, fontWeight: '700' }}>리뷰 마감이 지났어요.{a.rewarded_at && c?.owner_id ? ' 미선정으로 바꾸면 넘긴 적립금이 돌아와요.' : ''}</Text> : null}
       {a.review_url ? <Text style={{ color: t.ink, marginTop: 4, fontWeight: '700' }}>리뷰: {link(a.review_url)}</Text> : a.status === '선정' ? <Muted style={{ marginTop: 4 }}>리뷰 등록 전이에요</Muted> : null}
       <View style={{ flexDirection: 'row', gap: 6, marginTop: 8 }}>
         {(['접수', '선정', '미선정'] as Status[]).map((s) => (

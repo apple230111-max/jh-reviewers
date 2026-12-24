@@ -12,6 +12,8 @@ interface Store {
   isBusiness: boolean;
   /** 내가 올린 공고 (업체), 검토 중인 공고 (관리자) */
   ownCampaigns: Campaign[];
+  /** 업체: 내 공고에 들어온 신청 (정보 제공 동의한 것만) */
+  bizApps: Application[];
   pendingCampaigns: Campaign[];
   campaigns: Campaign[];
   counts: Record<string, number>;
@@ -37,6 +39,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
   const [profile, setProfile] = useState<Profile | null>(null);
   const [allCampaigns, setCampaigns] = useState<Campaign[]>([]);
   const [counts, setCounts] = useState<Record<string, number>>({});
+  const [allApps, setAllApps] = useState<Application[]>([]);
   const [myApps, setMyApps] = useState<Application[]>([]);
   const [likes, setLikes] = useState<Set<string>>(new Set());
   const [notices, setNotices] = useState<Notice[]>([]);
@@ -52,6 +55,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
   // 홈에는 공개된 공고만. 업체는 자기 공고를, 관리자는 검토 중인 공고를 따로 봅니다.
   const campaigns = useMemo(() => allCampaigns.filter((c) => (c.review_status ?? '공개') === '공개'), [allCampaigns]);
   const ownCampaigns = useMemo(() => allCampaigns.filter((c) => uid && c.owner_id === uid), [allCampaigns, uid]);
+  const bizApps = useMemo(() => allApps.filter((a) => ownCampaigns.some((c) => c.id === a.campaign_id)), [allApps, ownCampaigns]);
   const pendingCampaigns = useMemo(() => allCampaigns.filter((c) => c.review_status === '검토중'), [allCampaigns]);
 
   const refresh = useCallback(async () => {
@@ -68,15 +72,18 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
       if (uid) {
         const [p, a, l] = await Promise.all([
           supabase.from('profiles').select('*').eq('id', uid).maybeSingle(),
-          supabase.from('applications').select('*').eq('user_id', uid).order('created_at', { ascending: false }),
+          supabase.from('applications').select('*').order('created_at', { ascending: false }),
           supabase.from('likes').select('campaign_id').eq('user_id', uid),
         ]);
         setProfile((p.data as Profile) ?? null);
-        setMyApps((a.data as Application[]) ?? []);
+        const all = (a.data as Application[]) ?? [];
+        setMyApps(all.filter((x) => x.user_id === uid));
+        setAllApps(all.filter((x) => x.user_id !== uid));
         setLikes(new Set(((l.data as { campaign_id: string }[]) ?? []).map((r) => r.campaign_id)));
       } else {
         setProfile(null);
         setMyApps([]);
+        setAllApps([]);
         setLikes(new Set());
       }
       setError(null);
@@ -121,8 +128,8 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
   );
 
   const value = useMemo<Store>(
-    () => ({ ready, session, profile, isAdmin: !!profile?.is_admin, isBusiness: profile?.biz_status === '승인', campaigns, ownCampaigns, pendingCampaigns, counts, myApps, likes, notices, error, refresh, toggleLike, saveProfile }),
-    [ready, session, profile, campaigns, ownCampaigns, pendingCampaigns, counts, myApps, likes, notices, error, refresh, toggleLike, saveProfile],
+    () => ({ ready, session, profile, isAdmin: !!profile?.is_admin, isBusiness: profile?.biz_status === '승인', campaigns, ownCampaigns, bizApps, pendingCampaigns, counts, myApps, likes, notices, error, refresh, toggleLike, saveProfile }),
+    [ready, session, profile, campaigns, ownCampaigns, bizApps, pendingCampaigns, counts, myApps, likes, notices, error, refresh, toggleLike, saveProfile],
   );
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
 }

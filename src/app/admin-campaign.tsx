@@ -31,10 +31,10 @@ export default function AdminCampaign() {
   const [bal, setBal] = useState<number | null>(null);
   const [rewardedAny, setRewardedAny] = useState(false);
   useEffect(() => { if (editing) supabase.from('applications').select('*').eq('campaign_id', editing.id).then(({ data }) => setRewardedAny(((data as { rewarded_at?: string | null }[]) ?? []).some((a) => a.rewarded_at))); }, [editing]);
-  useEffect(() => { if (!isAdmin) supabase.rpc('my_balance').then(({ data }) => setBal(typeof data === 'number' ? data : 0)); }, [isAdmin]);
+  useEffect(() => { if (!isAdmin) supabase.rpc('my_withdrawable').then(({ data }) => setBal(typeof data === 'number' ? data : 0)); }, [isAdmin]);
   const per = Number(f.points.replace(/[^0-9]/g, '')) || 0;
   const need = per * (Number(f.slots) || 0);
-  const costText = per ? `리뷰어를 선정할 때마다 ${per.toLocaleString('ko-KR')}원이 내 적립금에서 리뷰어에게 넘어가요. 모집 ${Number(f.slots) || 0}명을 모두 선정하면 ${need.toLocaleString('ko-KR')}원이 필요해요.${bal != null ? ` 지금 잔액은 ${bal.toLocaleString('ko-KR')}원이에요.` : ''}`
+  const costText = per ? `리뷰어를 선정할 때마다 ${per.toLocaleString('ko-KR')}원이 내 적립금에서 리뷰어에게 넘어가요. 모집 ${Number(f.slots) || 0}명을 모두 선정하면 ${need.toLocaleString('ko-KR')}원이 필요해요.${bal != null && !editing ? ` 지금 쓸 수 있는 잔액은 ${bal.toLocaleString('ko-KR')}원이에요. 올리면 이 금액이 묶이고, 선정할 때 리뷰어에게 넘어가요.` : ''}`
     : '리뷰어 1명에게 줄 적립금을 정해 주세요. 선정할 때 내 적립금에서 리뷰어에게 넘어가요.';
   const set = (k: keyof typeof f) => (v: string) => setF((o) => ({ ...o, [k]: v }));
 
@@ -119,7 +119,7 @@ export default function AdminCampaign() {
           <Field label="키워드 (쉼표로 구분)" value={f.keywords} onChangeText={set('keywords')} />
           <Field label="리뷰어 1명에게 줄 적립금(원)" value={f.points} onChangeText={set('points')} keyboardType="number-pad" placeholder="예: 10000" editable={!(editing && !isAdmin && rewardedAny)} />
           {editing && !isAdmin && rewardedAny ? <Muted style={{ marginTop: 4 }}>이미 적립금을 받은 리뷰어가 있어서 1명 적립금은 바꿀 수 없어요.</Muted> : null}
-          {!isAdmin ? <Text style={{ color: need > (bal ?? 0) && per ? t.red : t.mute, marginTop: 6, fontSize: 14 }}>{costText}</Text> : <Muted style={{ marginTop: 6 }}>업체 공고는 선정 때 업체 적립금에서 넘어가요. 회사 공고는 관리자 탭에서 리뷰 확인 후 지급해요.</Muted>}
+          {!isAdmin ? <Text style={{ color: !editing && need > (bal ?? 0) && per ? t.red : t.mute, marginTop: 6, fontSize: 14 }}>{costText}</Text> : <Muted style={{ marginTop: 6 }}>업체 공고는 선정 때 업체 적립금에서 넘어가요. 회사 공고는 관리자 탭에서 리뷰 확인 후 지급해요.</Muted>}
           <Btn dark title={editing ? (isAdmin ? '고친 내용 저장' : '고치고 다시 검토 요청') : isAdmin ? '공고 올리기' : '검토 요청하고 올리기'} busy={busy} onPress={save} />
         </Box>
       </ScrollView>

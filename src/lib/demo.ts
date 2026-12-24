@@ -29,7 +29,7 @@ const campaigns = [
   C({ id: 'c3', title: '저자극 수분크림 체험단', brand: '예시코스메틱', kind: '배송형', category: '뷰티', area: '전국', region: '', channels: ['블로그', '인스타그램'], reward: '수분크림 50ml', value: 38000, slots: 10, deadline: day(9) }),
   C({ id: 'c4', title: '인테리어 시공 후기 기자단', brand: '제이에이치산업', kind: '기자단', category: '인테리어', reward: '원고료 5만원', value: 50000, slots: 3, deadline: day(12) }),
   C({ id: 'c7', title: '예시카페 겨울 음료 체험', brand: '예시카페', category: '카페', reward: '음료 2잔', value: 14000, deadline: day(8), owner_id: 'demo-business', review_status: '반려', review_note: '제공 내역을 더 자세히 적어 주세요.', created_at: ago(20), reward_points: 5000 }),
-  C({ id: 'c6', title: '예시카페 디저트 세트 체험', brand: '예시카페', category: '카페', reward: '디저트 세트 2인', value: 28000, deadline: day(10), owner_id: 'demo-business', review_status: '검토중', created_at: ago(1), reward_points: 8000 }),
+  C({ id: 'c6', title: '예시카페 디저트 세트 체험', brand: '예시카페', category: '카페', reward: '디저트 세트 2인', value: 28000, deadline: day(10), owner_id: 'demo-business', review_status: '검토중', created_at: ago(1), reward_points: 8000, slots: 2 }),
   C({ id: 'c5', title: '반려견 수제 간식 세트', brand: '예시펫', kind: '배송형', category: '반려동물', area: '전국', region: '', reward: '간식 3종', value: 25000, deadline: day(-1), created_at: ago(200) }),
 ];
 const db: Record<string, Row[]> = {
@@ -50,7 +50,7 @@ const db: Record<string, Row[]> = {
   ],
   points_ledger: [
     { id: 'l1', user_id: 'demo-reviewer', amount: 30000, kind: '리뷰 보상', memo: '예시식당 체험단 리뷰 보상', request_id: null, created_at: ago(100) },
-    { id: 'l2', user_id: 'demo-business', amount: 100000, kind: '충전', memo: '', request_id: null, created_at: ago(48) },
+    { id: 'l2', user_id: 'demo-business', amount: 150000, kind: '충전', memo: '', request_id: null, created_at: ago(48) },
     { id: 'l4', user_id: 'demo-business', amount: -10000, kind: '모집 사용', memo: '미사 브런치 카페 2인 체험 · 박후기님 선정', request_id: null, created_at: ago(6) },
     { id: 'l5', user_id: 'demo-third', amount: 10000, kind: '리뷰 보상', memo: '미사 브런치 카페 2인 체험 선정 적립금', request_id: null, created_at: ago(6) },
     { id: 'l3', user_id: 'demo-business', amount: -50000, kind: '모집 사용', memo: '예시카페 가을 메뉴 체험', request_id: null, created_at: ago(30) },
@@ -81,6 +81,20 @@ const err = (message: string) => ({ data: null, error: { message, code: 'demo' }
 
 // ---------- 테이블별 간단한 규칙 (실제 서버 규칙을 흉내) ----------
 const ownsCampaign = (cid: string) => isBiz() && db.campaigns.some((c) => c.id === cid && c.owner_id === me());
+const today = () => localDate(new Date());
+const plusDays = (d: string, n: number) => { const x = new Date(d + 'T00:00:00'); x.setDate(x.getDate() + n); return localDate(x); };
+const pendOut = (id: string) => db.point_requests.filter((p) => p.user_id === id && p.type === '출금' && p.status === '대기').reduce((s, p) => s + p.amount, 0);
+const given = (cid: string) => db.applications.filter((a) => a.campaign_id === cid && a.rewarded_at).reduce((s, a) => s + (a.reward_amount ?? 0), 0);
+// 공고에 묶인 적립금 (서버의 campaign_hold / reserved_points 와 같은 규칙)
+const hold = (c: Row) => (['검토중', '공개'].includes(c.review_status) && plusDays(c.announce || c.deadline, 7) >= today() ? Math.max((c.reward_points ?? 0) * c.slots - given(c.id), 0) : 0);
+const reserved = (uid: string, except?: string) => db.campaigns.filter((c) => c.owner_id === uid && c.id !== except).reduce((s, c) => s + hold(c), 0);
+const lockedOf = (uid: string) => db.applications.filter((a) => a.user_id === uid && a.status === '선정' && a.rewarded_at && !a.review_url).reduce((s, a) => s + (a.reward_amount ?? 0), 0);
+function needCheck(c: Row, isNew: boolean): string | null {
+  if (isAdmin() || !(c.reward_points > 0)) return null;
+  const can = balanceOf(c.owner_id) - pendOut(c.owner_id) - reserved(c.owner_id, c.id);
+  const need = Math.max(c.reward_points * c.slots - (isNew ? 0 : given(c.id)), 0);
+  return can < need ? `적립금이 부족해요. 이 공고에 ${need}원(1명 ${c.reward_points}원 × ${c.slots}명)이 필요하고, 쓸 수 있는 잔액은 ${Math.max(can, 0)}원이에요. 먼저 충전해 주세요.` : null;
+}
 const balanceOf = (id: string) => db.points_ledger.filter((l) => l.user_id === id).reduce((s, l) => s + l.amount, 0);
 function visible(table: string, r: Row) {
   if (table === 'applications') return r.user_id === me() || isAdmin() || (r.biz_consent && ownsCampaign(r.campaign_id));
@@ -95,7 +109,7 @@ function beforeInsert(table: string, r: Row): string | null {
   if (!me() && table !== 'campaigns') return '로그인이 필요해요.';
   if (table === 'campaigns') {
     if (!isAdmin() && !isBiz()) return '관리자나 승인된 업체만 공고를 올릴 수 있어요.';
-    if (!isAdmin()) { r.review_status = '검토중'; r.owner_id = me(); } else r.review_status ??= '공개';
+    if (!isAdmin()) { r.review_status = '검토중'; r.owner_id = me(); r.fee_status = ''; r.fee_amount = 0; r.review_note = ''; const e = needCheck(r, true); if (e) return e; } else r.review_status ??= '공개';
   }
   if (table === 'notices' || table === 'points_ledger' || table === 'app_settings') { if (!isAdmin()) return '관리자만 할 수 있어요.'; }
   if (table === 'applications' && db.campaigns.find((c) => c.id === r.campaign_id)?.review_status !== '공개') return '신청할 수 없는 공고예요.';
@@ -110,8 +124,8 @@ function beforeInsert(table: string, r: Row): string | null {
       if (r.amount < 10000) return '출금은 1만 원 이상부터 신청할 수 있어요.';
       const bal = db.points_ledger.filter((l) => l.user_id === r.user_id).reduce((s, l) => s + l.amount, 0);
       const pend = db.point_requests.filter((p) => p.user_id === r.user_id && p.type === '출금' && p.status === '대기').reduce((s, p) => s + p.amount, 0);
-      const locked = db.applications.filter((a) => a.user_id === r.user_id && a.status === '선정' && a.rewarded_at && !a.review_url).reduce((s, a) => s + (a.reward_amount ?? 0), 0);
-      if (r.amount > bal - pend - locked) return locked ? `리뷰를 등록하기 전인 적립금 ${locked}원은 출금할 수 없어요. 지금 출금할 수 있는 금액은 ${Math.max(bal - pend - locked, 0)}원이에요.` : '출금할 수 있는 적립금보다 많아요.';
+      const locked = lockedOf(r.user_id); const held = reserved(r.user_id);
+      if (r.amount > bal - pend - locked - held) return held ? `모집 중인 공고에 묶인 적립금 ${held}원은 출금할 수 없어요. 지금 출금할 수 있는 금액은 ${Math.max(bal - pend - locked - held, 0)}원이에요.` : locked ? `리뷰를 등록하기 전인 적립금 ${locked}원은 출금할 수 없어요. 지금 출금할 수 있는 금액은 ${Math.max(bal - pend - locked, 0)}원이에요.` : '출금할 수 있는 적립금보다 많아요.';
     }
   }
   return null;
@@ -142,7 +156,7 @@ function transferReward(old: Row, r: Row): string | null {
   const owner = db.profiles.find((p) => p.id === c.owner_id);
   if (r.status === '선정' && old.status !== '선정' && !r.rewarded_at) {
     if (!owner || owner.biz_status !== '승인' || owner.is_admin || !(c.reward_points > 0)) return null;
-    const amt = c.reward_points; const can = balanceOf(c.owner_id) - pend(c.owner_id);
+    const amt = c.reward_points; const can = balanceOf(c.owner_id) - pend(c.owner_id) - reserved(c.owner_id, c.id);
     if (can < amt) return `업체 적립금이 부족해요. 리뷰어 1명에 ${amt}원이 필요하고, 쓸 수 있는 잔액은 ${can}원이에요. 충전 후 다시 선정해 주세요.`;
     db.points_ledger.push({ id: uid(), user_id: c.owner_id, amount: -amt, kind: '모집 사용', memo: `${c.title} · ${r.name}님 선정`, request_id: null, created_at: now() });
     db.points_ledger.push({ id: uid(), user_id: r.user_id, amount: amt, kind: '리뷰 보상', memo: `${c.title} 선정 적립금`, request_id: null, created_at: now() });
@@ -205,6 +219,7 @@ class Q implements PromiseLike<any> {
       rows.forEach((r) => {
         const old = { ...r }; Object.assign(r, this.payload); afterUpdate(this.table, old, r);
         if (this.table === 'applications') { const e = transferReward(old, r); if (e) { Object.assign(r, old); fail = e; } }
+        if (this.table === 'campaigns' && !isAdmin()) { const e = needCheck(r, false); if (e) { Object.assign(r, old); fail = e; } }
       });
       if (fail) return err(fail);
       return this.finish(rows);
@@ -256,6 +271,8 @@ export const demoClient: any = {
       for (const t of ['applications', 'likes', 'points_ledger', 'point_requests']) db[t] = db[t].filter((r) => r.user_id !== id);
       return { data: null, error: null };
     }
+    if (name === 'my_reserved') return { data: me() ? reserved(me()!) : 0, error: null };
+    if (name === 'my_withdrawable') { const id = me()!; return { data: balanceOf(id) - pendOut(id) - lockedOf(id) - reserved(id), error: null }; }
     if (name === 'my_balance') return { data: db.points_ledger.filter((l) => l.user_id === me()).reduce((s, l) => s + l.amount, 0), error: null };
     return err('미리보기에서는 지원하지 않아요.');
   },
