@@ -81,7 +81,7 @@ export default function My() {
         </View>
         <View style={{ flex: 1 }}>
           <Text style={{ color: t.ink, fontSize: 18, fontWeight: '800' }}>
-            {nm}  <Text style={{ backgroundColor: g.color, color: '#1a1408', fontSize: 12 }}> {g.name} </Text>
+            {nm}{isBusiness ? null : <Text style={{ backgroundColor: g.color, color: '#1a1408', fontSize: 12 }}>  {g.name} </Text>}
           </Text>
           <Muted>{isAdmin ? '관리자 계정' : isBusiness ? '업체 계정' : '리뷰어 계정'}</Muted>
         </View>
