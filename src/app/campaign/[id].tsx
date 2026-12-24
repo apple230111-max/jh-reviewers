@@ -4,6 +4,7 @@ import React, { useEffect, useState } from 'react';
 import { Alert, KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, Switch, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Thumb } from '../../components/CampaignCard';
+import { confirmCancel } from '../../lib/apply';
 import { Box, Btn, Empty, Field, Muted } from '../../components/ui';
 import { dday, ddText, md, won } from '../../lib/data';
 import { useStore } from '../../lib/store';
@@ -98,7 +99,9 @@ export default function CampaignDetail() {
         </Box>
 
         {mine ? (
-          <Box title="내 신청"><Text style={{ color: t.ink, fontSize: 15 }}>상태: <Text style={{ fontWeight: '800', color: t.gold }}>{mine.status}</Text>{mine.review_url ? ' · 리뷰 등록 완료' : ''}</Text></Box>
+          <Box title="내 신청"><Text style={{ color: t.ink, fontSize: 15 }}>상태: <Text style={{ fontWeight: '800', color: t.gold }}>{mine.status}</Text>{mine.review_url ? ' · 리뷰 등록 완료' : ''}</Text>
+            {mine.status === '접수' ? <Btn title="신청 취소" onPress={() => confirmCancel(mine.id, c.title, refresh)} style={{ marginTop: 12 }} /> : <Muted style={{ marginTop: 6 }}>선정 결과가 나온 뒤에는 신청을 취소할 수 없어요.</Muted>}
+          </Box>
         ) : !closed && session ? (
           <Box title="신청서">
             <Muted>블로그 주소와 인스타그램 주소 중 하나 이상 적어 주세요.</Muted>

@@ -4,6 +4,7 @@ import { Alert, Pressable, ScrollView, Text, TextInput, View } from 'react-nativ
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Thumb } from '../../components/CampaignCard';
 import { Box, Btn, Empty, Field, Muted } from '../../components/ui';
+import { confirmCancel } from '../../lib/apply';
 import { deleteAccount, signOut } from '../../lib/auth';
 import { dday, grade, md } from '../../lib/data';
 import { useStore } from '../../lib/store';
@@ -101,6 +102,11 @@ export default function My() {
                   <Text style={{ color: t.onGold, fontWeight: '700' }}>리뷰 등록</Text>
                 </Pressable>
               </View>
+            ) : null}
+            {a.status === '접수' ? (
+              <Pressable onPress={() => confirmCancel(a.id, c?.title ?? '이 공고', refresh)} hitSlop={8} style={{ alignSelf: 'flex-end', marginTop: 8 }} accessibilityRole="button">
+                <Text style={{ color: t.red, fontWeight: '700', fontSize: 14 }}>신청 취소</Text>
+              </Pressable>
             ) : null}
             {a.review_url ? <Muted style={{ marginTop: 8 }}>등록한 리뷰: {a.review_url}</Muted> : null}
             {a.status === '선정' && (dday(c?.review_due) ?? 1) < 0 && !a.review_url ? <Text style={{ color: t.red, marginTop: 6, fontSize: 13 }}>리뷰 마감일이 지났어요.</Text> : null}
