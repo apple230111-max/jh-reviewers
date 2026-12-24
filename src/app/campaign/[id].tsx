@@ -36,13 +36,15 @@ export default function CampaignDetail() {
   let nowSet = false;
   const set = (key: keyof typeof f) => (v: string) => setF((o) => ({ ...o, [key]: v }));
 
+  // 빠진 항목은 화면 가운데 알림 창으로도 보여 줍니다.
+  const fail = (m: string) => { setErr(m); Alert.alert('신청서를 확인해 주세요', m); };
   const submit = async () => {
     setErr('');
     if (!session) return router.push('/login');
-    if (!f.name.trim() || !f.phone.trim()) return setErr('이름과 연락처를 입력해 주세요.');
-    if (!f.blog.trim() && !f.insta.trim()) return setErr('블로그 주소나 인스타그램 주소를 적어 주세요.');
-    if (!/^[0-9\-\s+]{9,}$/.test(f.phone.trim())) return setErr('연락처를 숫자로 입력해 주세요.');
-    if (!agree) return setErr('개인정보 수집·이용에 동의해 주세요.');
+    if (!f.name.trim() || !f.phone.trim()) return fail('이름과 연락처를 입력해 주세요.');
+    if (!f.blog.trim() && !f.insta.trim()) return fail('블로그 주소나 인스타그램 주소를 적어 주세요.');
+    if (!/^[0-9\-\s+]{9,}$/.test(f.phone.trim())) return fail('연락처를 숫자로 입력해 주세요.');
+    if (!agree) return fail('개인정보 수집·이용에 동의해 주세요.');
     setBusy(true);
     const { error } = await supabase.from('applications').insert({
       campaign_id: c.id, user_id: session.user.id, name: f.name.trim(), phone: f.phone.trim(), blog: f.blog.trim(), insta: f.insta.trim(),
@@ -52,7 +54,7 @@ export default function CampaignDetail() {
       await supabase.from('profiles').update({ name: f.name.trim(), phone: f.phone.trim(), blog: f.blog.trim(), insta: f.insta.trim() }).eq('id', session.user.id);
     }
     setBusy(false);
-    if (error) return setErr(error.code === '23505' ? '이미 신청한 공고예요.' : '신청을 저장하지 못했어요. 잠시 후 다시 시도해 주세요.');
+    if (error) return fail(error.code === '23505' ? '이미 신청한 공고예요.' : '신청을 저장하지 못했어요. 잠시 후 다시 시도해 주세요.');
     await refresh();
     Alert.alert('신청이 접수되었어요', '선정 결과는 내 활동 탭과 알림에서 확인할 수 있어요.');
   };
