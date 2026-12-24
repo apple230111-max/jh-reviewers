@@ -19,6 +19,7 @@ export default function TabsLayout() {
     >
       <Tabs.Screen name="index" options={{ title: '홈', tabBarIcon: icon('home-outline') }} />
       <Tabs.Screen name="likes" options={{ title: '찜', tabBarIcon: icon('heart-outline') }} />
+      <Tabs.Screen name="calendar" options={{ title: '일정', tabBarIcon: icon('calendar-outline') }} />
       <Tabs.Screen name="my" options={{ title: '내 활동', tabBarIcon: icon('person-outline') }} />
       <Tabs.Screen name="more" options={{ title: '더보기', tabBarIcon: icon('ellipsis-horizontal') }} />
       <Tabs.Screen name="admin" options={{ title: '관리자', tabBarIcon: icon('settings-outline'), href: isAdmin ? undefined : null }} />
