@@ -90,6 +90,10 @@ export default function Admin() {
         );
       }) : <Empty text="아직 올린 공고가 없어요." />}
 
+      <Box title="적립금 관리">
+        <Btn dark title="충전·출금 신청 처리, 적립금 지급" onPress={() => router.push('/admin-points')} />
+      </Box>
+
       <Box title="공지사항 올리기">
         <Field label="제목" value={nt.title} onChangeText={(v) => setNt((o) => ({ ...o, title: v }))} />
         <Field label="내용" value={nt.body} onChangeText={(v) => setNt((o) => ({ ...o, body: v }))} multiline />

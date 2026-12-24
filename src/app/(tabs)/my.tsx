@@ -81,6 +81,12 @@ export default function My() {
         ))}
       </Box>
 
+      <Box>
+        <Pressable onPress={() => router.push('/points')} style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', minHeight: 44 }} accessibilityRole="button">
+          <Text style={{ color: t.ink, fontSize: 17, fontWeight: '700' }}>적립금</Text>
+          <Text style={{ color: t.gold, fontWeight: '700' }}>충전 · 출금 · 내역  ›</Text>
+        </Pressable>
+      </Box>
       <Text style={{ color: t.ink, fontSize: 19, fontWeight: '700', marginHorizontal: 16, marginTop: 20 }}>내 신청 내역</Text>
       {myApps.length ? myApps.map((a) => {
         const c = campaigns.find((x) => x.id === a.campaign_id);
