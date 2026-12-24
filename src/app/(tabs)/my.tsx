@@ -115,7 +115,7 @@ export default function My() {
                 <Text style={{ color: t.ink, fontWeight: '700' }} numberOfLines={2}>{c?.title ?? '삭제된 공고'}</Text>
                 <Muted>{a.created_at.slice(0, 10)} 신청{a.status === '선정' && c?.review_due ? ` · 리뷰 마감 ${md(c.review_due)}` : ''}</Muted>
               </View>
-              <Text style={{ fontWeight: '700', fontSize: 13, color: a.status === '선정' ? t.gold : t.mute }}>{a.review_url ? '리뷰 완료' : a.status}</Text>
+              <Text style={{ fontWeight: '700', fontSize: 13, color: a.status === '선정' ? t.gold : t.mute }}>{a.review_url ? '리뷰 완료' : a.status === '접수' ? '업체 검토중' : a.status}</Text>
             </Pressable>
             {a.status === '선정' && !a.review_url ? (
               <View style={{ flexDirection: 'row', gap: 8, marginTop: 10 }}>

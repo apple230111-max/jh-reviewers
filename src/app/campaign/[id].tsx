@@ -101,8 +101,8 @@ export default function CampaignDetail() {
         </Box>
 
         {mine ? (
-          <Box title="내 신청"><Text style={{ color: t.ink, fontSize: 15 }}>상태: <Text style={{ fontWeight: '800', color: t.gold }}>{mine.status}</Text>{mine.review_url ? ' · 리뷰 등록 완료' : ''}</Text>
-            {mine.status === '접수' ? <Btn title="신청 취소" onPress={() => confirmCancel(mine.id, c.title, refresh)} style={{ marginTop: 12 }} /> : <Muted style={{ marginTop: 6 }}>선정 결과가 나온 뒤에는 신청을 취소할 수 없어요.</Muted>}
+          <Box title="내 신청"><Text style={{ color: t.ink, fontSize: 15 }}>상태: <Text style={{ fontWeight: '800', color: t.gold }}>{mine.status === '접수' ? '업체 검토중' : mine.status}</Text>{mine.review_url ? ' · 리뷰 등록 완료' : ''}</Text>
+            <Muted style={{ marginTop: 6 }}>{mine.status === '접수' ? '선정 발표 전까지는 아래 "신청 취소"로 취소할 수 있어요.' : '선정 결과가 나온 뒤에는 신청을 취소할 수 없어요.'}</Muted>
           </Box>
         ) : !closed && session ? (
           <Box title="신청서">
@@ -130,19 +130,31 @@ export default function CampaignDetail() {
         >
           <Ionicons name={likes.has(c.id) ? 'heart' : 'heart-outline'} size={26} color={likes.has(c.id) ? '#e5484d' : t.ink} />
         </Pressable>
-        <Btn
-          style={{ flex: 1, marginTop: 0 }}
-          busy={busy}
-          disabled={closed || !!mine}
-          title={closed ? '마감된 공고예요' : mine ? '이미 신청했어요' : session ? '신청하기' : '로그인하고 신청하기'}
-          onPress={submit}
-        />
+        {mine?.status === '접수' ? (
+          <>
+            <View style={[st.state, { backgroundColor: t.soft, borderColor: t.line }]} accessibilityLabel="업체 검토중">
+              <Text style={{ color: t.gold, fontWeight: '800', fontSize: 16 }}>업체 검토중</Text>
+            </View>
+            <Pressable onPress={() => confirmCancel(mine.id, c.title, refresh)} style={[st.state, { backgroundColor: t.card, borderColor: t.red }]} accessibilityRole="button">
+              <Text style={{ color: t.red, fontWeight: '800', fontSize: 16 }}>신청 취소</Text>
+            </Pressable>
+          </>
+        ) : (
+          <Btn
+            style={{ flex: 1, marginTop: 0 }}
+            busy={busy}
+            disabled={closed || !!mine}
+            title={mine ? (mine.status === '선정' ? '선정되었어요' : '선정되지 않았어요') : closed ? '마감된 공고예요' : session ? '신청하기' : '로그인하고 신청하기'}
+            onPress={submit}
+          />
+        )}
       </View>
     </KeyboardAvoidingView>
   );
 }
 
 const st = StyleSheet.create({
+  state: { flex: 1, minHeight: 52, borderRadius: 14, borderWidth: 1.5, alignItems: 'center', justifyContent: 'center' },
   tag: { fontSize: 12, fontWeight: '700', paddingHorizontal: 8, paddingVertical: 3, borderRadius: 6, overflow: 'hidden' },
   title: { fontSize: 23, fontWeight: '800', lineHeight: 30, marginTop: 10, marginBottom: 4 },
   kw: { fontSize: 13, paddingHorizontal: 8, paddingVertical: 3, borderRadius: 6, overflow: 'hidden' },
