@@ -183,7 +183,9 @@ create policy "applications insert" on public.applications for insert
 drop policy if exists "applications update" on public.applications;
 create policy "applications update" on public.applications for update using (user_id = auth.uid() or public.is_admin());
 drop policy if exists "applications delete" on public.applications;
-create policy "applications delete" on public.applications for delete using (public.is_admin() or (user_id = auth.uid() and status = '접수'));
+create policy "applications delete" on public.applications for delete using (public.is_admin());
+drop policy if exists "applications cancel own" on public.applications;
+create policy "applications cancel own" on public.applications for delete using (user_id = auth.uid() and status = '접수');
 
 drop policy if exists "likes own" on public.likes;
 create policy "likes own" on public.likes for all using (user_id = auth.uid()) with check (user_id = auth.uid());
