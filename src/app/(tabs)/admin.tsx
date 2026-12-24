@@ -3,7 +3,8 @@ import React, { useCallback, useState } from 'react';
 import { Alert, Linking, Pressable, ScrollView, Switch, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Box, Btn, Empty, Field, Muted } from '../../components/ui';
-import type { Application, Inquiry, Status } from '../../lib/data';
+import type { Application, Campaign, Inquiry, Profile, Status } from '../../lib/data';
+import { md } from '../../lib/data';
 import { useStore } from '../../lib/store';
 import { supabase } from '../../lib/supabase';
 import { useTheme } from '../../lib/theme';
@@ -11,7 +12,8 @@ import { useTheme } from '../../lib/theme';
 export default function Admin() {
   const t = useTheme();
   const ins = useSafeAreaInsets();
-  const { isAdmin, campaigns, notices, refresh } = useStore();
+  const { isAdmin, campaigns, notices, refresh, pendingCampaigns } = useStore();
+  const [bizReq, setBizReq] = useState<Profile[]>([]);
   const [apps, setApps] = useState<Application[]>([]);
   const [inq, setInq] = useState<Inquiry[]>([]);
   const [open, setOpen] = useState<string | null>(null);
@@ -19,10 +21,12 @@ export default function Admin() {
 
   const load = useCallback(async () => {
     if (!isAdmin) return;
-    const [a, i] = await Promise.all([
+    const [a, i, b] = await Promise.all([
       supabase.from('applications').select('*').order('created_at', { ascending: false }),
       supabase.from('inquiries').select('*').order('created_at', { ascending: false }),
+      supabase.from('profiles').select('*').eq('biz_status', '신청'),
     ]);
+    setBizReq((b.data as Profile[]) ?? []);
     setApps((a.data as Application[]) ?? []);
     setInq((i.data as Inquiry[]) ?? []);
   }, [isAdmin]);
@@ -40,6 +44,19 @@ export default function Admin() {
       { text: '취소', style: 'cancel' },
       { text: '삭제', style: 'destructive', onPress: async () => { const { error } = await supabase.from(table).delete().eq('id', id); if (error) Alert.alert('삭제하지 못했어요', error.message); await refresh(); load(); } },
     ]);
+  const setBiz = async (p: Profile, biz_status: '승인' | '거절') => {
+    const { error } = await supabase.from('profiles').update({ biz_status }).eq('id', p.id);
+    if (error) return Alert.alert('저장하지 못했어요', error.message);
+    setBizReq((L) => L.filter((x) => x.id !== p.id));
+  };
+  const review = (c: Campaign, review_status: '공개' | '반려') =>
+    Alert.alert(review_status === '공개' ? '공고 공개' : '공고 반려', review_status === '공개' ? `"${c.title}" 공고를 홈에 공개할까요?` : `"${c.title}" 공고를 반려할까요? 업체가 내용을 고쳐 다시 올릴 수 있어요.`, [
+      { text: '아니요', style: 'cancel' },
+      { text: review_status === '공개' ? '공개' : '반려', style: review_status === '공개' ? 'default' : 'destructive', onPress: async () => {
+        const { error } = await supabase.from('campaigns').update({ review_status }).eq('id', c.id);
+        if (error) Alert.alert('저장하지 못했어요', error.message); else refresh();
+      } },
+    ]);
   const postNotice = async () => {
     if (!nt.title.trim()) return Alert.alert('제목을 입력해 주세요.');
     const { error } = await supabase.from('notices').insert({ title: nt.title.trim(), body: nt.body.trim(), banner: nt.banner });
@@ -53,6 +70,38 @@ export default function Admin() {
     <ScrollView style={{ backgroundColor: t.bg }} contentContainerStyle={{ paddingTop: ins.top + 16, paddingBottom: 40 }} keyboardShouldPersistTaps="handled">
       <Text style={{ fontSize: 26, fontWeight: '800', color: t.ink, marginHorizontal: 16 }}>관리자</Text>
       <View style={{ marginHorizontal: 16 }}><Btn dark title="새 모집 공고 올리기" onPress={() => router.push('/admin-campaign')} /></View>
+
+      {bizReq.length ? (
+        <Box title={`업체 가입 승인 · ${bizReq.length}건`}>
+          {bizReq.map((p) => (
+            <View key={p.id} style={{ paddingVertical: 8, borderBottomWidth: 1, borderBottomColor: t.line }}>
+              <Text style={{ color: t.ink, fontWeight: '700' }}>{p.biz_name || '업체명 없음'} · {p.name}</Text>
+              <Muted>{p.phone || '연락처 없음'} · 입점 문의 내용은 아래 목록에서 볼 수 있어요</Muted>
+              <View style={{ flexDirection: 'row', gap: 16, marginTop: 6 }}>
+                <Pressable onPress={() => setBiz(p, '승인')} hitSlop={8}><Text style={{ color: t.gold, fontWeight: '800' }}>승인</Text></Pressable>
+                <Pressable onPress={() => setBiz(p, '거절')} hitSlop={8}><Text style={{ color: t.red, fontWeight: '700' }}>거절</Text></Pressable>
+              </View>
+            </View>
+          ))}
+        </Box>
+      ) : null}
+
+      {pendingCampaigns.length ? (
+        <Box title={`검토할 업체 공고 · ${pendingCampaigns.length}건`}>
+          {pendingCampaigns.map((c) => (
+            <View key={c.id} style={{ paddingVertical: 8, borderBottomWidth: 1, borderBottomColor: t.line }}>
+              <Text style={{ color: t.ink, fontWeight: '700' }}>{c.title}</Text>
+              <Muted>{[c.brand, c.kind, c.category, `모집 ${c.slots}명`, `마감 ${md(c.deadline)}`].filter(Boolean).join(' · ')}</Muted>
+              {c.reward ? <Muted>제공: {c.reward}</Muted> : null}
+              {c.mission ? <Muted>미션: {c.mission}</Muted> : null}
+              <View style={{ flexDirection: 'row', gap: 16, marginTop: 6 }}>
+                <Pressable onPress={() => review(c, '공개')} hitSlop={8}><Text style={{ color: t.gold, fontWeight: '800' }}>공개</Text></Pressable>
+                <Pressable onPress={() => review(c, '반려')} hitSlop={8}><Text style={{ color: t.red, fontWeight: '700' }}>반려</Text></Pressable>
+              </View>
+            </View>
+          ))}
+        </Box>
+      ) : null}
 
       <Text style={{ color: t.ink, fontSize: 19, fontWeight: '700', marginHorizontal: 16, marginTop: 24 }}>공고별 신청자</Text>
       {campaigns.length ? campaigns.map((c) => {

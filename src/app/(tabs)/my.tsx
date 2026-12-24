@@ -14,7 +14,7 @@ import { useTheme } from '../../lib/theme';
 export default function My() {
   const t = useTheme();
   const ins = useSafeAreaInsets();
-  const { session, profile, myApps, campaigns, likes, saveProfile, refresh, isAdmin } = useStore();
+  const { session, profile, myApps, campaigns, likes, saveProfile, refresh, isAdmin, isBusiness, ownCampaigns, counts } = useStore();
   const [f, setF] = useState({ name: '', phone: '', blog: '', insta: '', addr: '' });
   const [rv, setRv] = useState<Record<string, string>>({});
   const [busy, setBusy] = useState(false);
@@ -66,7 +66,7 @@ export default function My() {
           <Text style={{ color: t.ink, fontSize: 18, fontWeight: '800' }}>
             {nm}  <Text style={{ backgroundColor: g.color, color: '#1a1408', fontSize: 12 }}> {g.name} </Text>
           </Text>
-          <Muted>{isAdmin ? '관리자 계정' : '리뷰어 계정'}</Muted>
+          <Muted>{isAdmin ? '관리자 계정' : isBusiness ? '업체 계정' : '리뷰어 계정'}</Muted>
         </View>
       </Box>
       <Box title={`리뷰어 등급 · ${g.name}`}>
@@ -81,6 +81,23 @@ export default function My() {
         ))}
       </Box>
 
+      {isBusiness ? (
+        <Box title={`업체 회원 · ${profile?.biz_name || '내 업체'}`}>
+          <Btn dark title="모집 공고 올리기" onPress={() => router.push('/admin-campaign')} />
+          {ownCampaigns.length ? ownCampaigns.map((c) => (
+            <Pressable key={c.id} onPress={() => (c.review_status === '공개' ? router.push(`/campaign/${c.id}`) : null)} style={{ flexDirection: 'row', alignItems: 'center', paddingVertical: 10, borderBottomWidth: 1, borderBottomColor: t.line, gap: 8 }}>
+              <View style={{ flex: 1 }}>
+                <Text style={{ color: t.ink, fontWeight: '700' }} numberOfLines={1}>{c.title}</Text>
+                <Muted>마감 {md(c.deadline)} · 신청 {counts[c.id] ?? 0}명 / 모집 {c.slots}명</Muted>
+              </View>
+              <Text style={{ fontWeight: '800', fontSize: 13, color: c.review_status === '공개' ? t.gold : c.review_status === '반려' ? t.red : t.mute }}>{c.review_status === '검토중' ? '검토 중' : c.review_status === '반려' ? '반려됨' : '공개 중'}</Text>
+            </Pressable>
+          )) : <Muted style={{ marginTop: 8 }}>아직 올린 공고가 없어요.</Muted>}
+          <Muted style={{ marginTop: 8 }}>신청자 선정은 관리자와 상의해 진행해요.</Muted>
+        </Box>
+      ) : profile?.biz_status === '신청' ? (
+        <Box><Muted>업체 가입 신청을 확인하고 있어요. 승인되면 여기서 공고를 올릴 수 있어요.</Muted></Box>
+      ) : null}
       <Box>
         <Pressable onPress={() => router.push('/points')} style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', minHeight: 44 }} accessibilityRole="button">
           <Text style={{ color: t.ink, fontSize: 17, fontWeight: '700' }}>적립금</Text>

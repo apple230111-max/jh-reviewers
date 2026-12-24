@@ -27,12 +27,12 @@ function Nav() {
       <Stack.Screen name="faq" options={{ title: '자주 묻는 질문' }} />
       <Stack.Screen name="guide" options={{ title: '리뷰 작성 가이드' }} />
       <Stack.Screen name="grades" options={{ title: '리뷰어 등급' }} />
-      <Stack.Screen name="inquiry" options={{ title: '광고주 입점 문의' }} />
+      <Stack.Screen name="inquiry" options={{ title: '업체 가입·입점 문의' }} />
       <Stack.Screen name="privacy" options={{ title: '개인정보처리방침' }} />
       <Stack.Screen name="terms" options={{ title: '이용약관' }} />
       <Stack.Screen name="points" options={{ title: '적립금' }} />
       <Stack.Screen name="admin-points" options={{ title: '적립금 관리' }} />
-      <Stack.Screen name="admin-campaign" options={{ title: '새 모집 공고' }} />
+      <Stack.Screen name="admin-campaign" options={{ title: '모집 공고 올리기' }} />
     </Stack>
   );
 }

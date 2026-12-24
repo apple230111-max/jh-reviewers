@@ -13,13 +13,13 @@ const isDate = (s: string) => /^\d{4}-\d{2}-\d{2}$/.test(s);
 
 export default function AdminCampaign() {
   const t = useTheme();
-  const { refresh, isAdmin } = useStore();
+  const { refresh, isAdmin, isBusiness, profile } = useStore();
   const [kind, setKind] = useState<Kind>('방문형');
   const [category, setCategory] = useState('맛집');
   const [area, setArea] = useState('서울');
   const [channels, setChannels] = useState<string[]>(['블로그']);
   const [img, setImg] = useState<ImagePicker.ImagePickerAsset | null>(null);
-  const [f, setF] = useState({ title: '', brand: '', region: '', slots: '', value: '', deadline: '', announce: '', use_until: '', review_due: '', reward: '', mission: '', keywords: '' });
+  const [f, setF] = useState({ title: '', brand: profile?.biz_name ?? '', region: '', slots: '', value: '', deadline: '', announce: '', use_until: '', review_due: '', reward: '', mission: '', keywords: '' });
   const [busy, setBusy] = useState(false);
   const set = (k: keyof typeof f) => (v: string) => setF((o) => ({ ...o, [k]: v }));
 
@@ -29,7 +29,7 @@ export default function AdminCampaign() {
   };
 
   const save = async () => {
-    if (!isAdmin) return;
+    if (!isAdmin && !isBusiness) return Alert.alert('관리자나 승인된 업체만 공고를 올릴 수 있어요.');
     if (!f.title.trim() || !Number(f.slots) || !isDate(f.deadline)) return Alert.alert('제목, 모집 인원, 신청 마감일(예: 2027-01-31)은 꼭 입력해 주세요.');
     for (const k of ['announce', 'use_until', 'review_due'] as const) if (f[k] && !isDate(f[k])) return Alert.alert('날짜는 2027-01-31 형식으로 입력해 주세요.');
     if (!channels.length) return Alert.alert('리뷰 채널을 하나 이상 골라 주세요.');
@@ -51,7 +51,8 @@ export default function AdminCampaign() {
       });
       if (error) throw error;
       await refresh();
-      Alert.alert('공고를 올렸어요');
+      if (isAdmin) Alert.alert('공고를 올렸어요');
+      else Alert.alert('공고를 보냈어요', '관리자가 확인한 뒤 홈에 공개돼요. 내 활동 탭에서 상태를 볼 수 있어요.');
       router.back();
     } catch (e: any) {
       Alert.alert('저장하지 못했어요', e?.message ?? '');
@@ -70,6 +71,11 @@ export default function AdminCampaign() {
   return (
     <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
       <ScrollView style={{ backgroundColor: t.bg }} contentContainerStyle={{ paddingBottom: 40 }} keyboardShouldPersistTaps="handled">
+        {!isAdmin ? (
+          <View style={{ marginHorizontal: 16, marginTop: 12, padding: 12, borderRadius: 12, backgroundColor: t.soft }}>
+            <Text style={{ color: t.ink }}>올린 공고는 관리자가 확인한 뒤 홈에 공개돼요. 처음 가입한 업체는 블로그 1건이 무료예요.</Text>
+          </View>
+        ) : null}
         <Box>
           {lab('구분')}{chips(KINDS, kind, setKind)}
           {lab('분야')}{chips(Object.keys(CATEGORIES), category, setCategory)}
@@ -91,7 +97,7 @@ export default function AdminCampaign() {
           <Field label="제공 내역" value={f.reward} onChangeText={set('reward')} multiline />
           <Field label="미션" value={f.mission} onChangeText={set('mission')} multiline placeholder="예: 사진 15장 이상, 1,000자 이상, 지도 첨부" />
           <Field label="키워드 (쉼표로 구분)" value={f.keywords} onChangeText={set('keywords')} />
-          <Btn dark title="공고 올리기" busy={busy} onPress={save} />
+          <Btn dark title={isAdmin ? '공고 올리기' : '검토 요청하고 올리기'} busy={busy} onPress={save} />
         </Box>
       </ScrollView>
     </KeyboardAvoidingView>

@@ -9,7 +9,8 @@ import { useTheme } from '../lib/theme';
 
 export default function Inquiry() {
   const t = useTheme();
-  const { session } = useStore();
+  const { session, profile, refresh } = useStore();
+  const biz = profile?.biz_status ?? '';
   const [f, setF] = useState({ company: '', person: '', phone: '', category: '맛집', kind: '방문형', message: '' });
   const [agree, setAgree] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -22,7 +23,11 @@ export default function Inquiry() {
     const { error } = await supabase.from('inquiries').insert({ ...f, user_id: session.user.id });
     setBusy(false);
     if (error) return Alert.alert('문의를 저장하지 못했어요', error.message);
-    Alert.alert('문의를 남겼어요', '담당자가 곧 연락드릴게요.');
+    if (biz === '' || biz === '거절') {
+      await supabase.from('profiles').update({ biz_status: '신청', biz_name: f.company.trim() }).eq('id', session.user.id);
+      await refresh();
+    }
+    Alert.alert('업체 가입 신청을 받았어요', biz === '승인' ? '담당자가 곧 연락드릴게요.' : '담당자가 확인하고 승인하면, 내 활동 탭에서 직접 공고를 올릴 수 있어요.');
     router.back();
   };
   return (
@@ -32,6 +37,11 @@ export default function Inquiry() {
           <Text style={{ color: t.darkInk, fontSize: 17, fontWeight: '800' }}>처음 가입한 업체는 블로그 1건 무료</Text>
           <Text style={{ color: t.darkInk, opacity: 0.85, marginTop: 6, fontSize: 14, lineHeight: 20 }}>업체로 가입하시면 블로그 체험단 1건을 한 번 무료로 진행해 드려요. 아래 문의를 남겨 주시면 담당자가 연락드릴게요.</Text>
         </View>
+        {biz ? (
+          <View style={{ marginHorizontal: 16, marginTop: 12, padding: 12, borderRadius: 12, backgroundColor: t.soft }}>
+            <Text style={{ color: t.ink, fontWeight: '700' }}>{biz === '승인' ? '업체 회원으로 승인되었어요. 내 활동 탭에서 공고를 올릴 수 있어요.' : biz === '신청' ? '업체 가입 신청을 확인하고 있어요. 승인되면 공고를 올릴 수 있어요.' : '업체 가입 신청이 승인되지 않았어요. 내용을 고쳐 다시 신청해 주세요.'}</Text>
+          </View>
+        ) : null}
         <Box>
           <Muted style={{ fontSize: 14 }}>매장이나 제품 홍보를 위해 체험단·기자단을 모집하고 싶은 업체는 남겨 주세요.</Muted>
           <Field label="업체명" value={f.company} onChangeText={set('company')} />
@@ -50,7 +60,7 @@ export default function Inquiry() {
             <Switch value={agree} onValueChange={setAgree} trackColor={{ true: t.yel }} />
             <Text style={{ flex: 1, color: t.mute, fontSize: 14 }}>상담 안내를 위해 업체명, 담당자 이름, 연락처를 수집·이용하는 데 동의합니다.</Text>
           </View>
-          <Btn dark title={session ? '문의 남기기' : '로그인하고 문의 남기기'} busy={busy} onPress={send} />
+          <Btn dark title={session ? (biz === '승인' ? '문의 남기기' : '업체 가입 신청하기') : '로그인하고 업체 가입 신청하기'} busy={busy} onPress={send} />
         </Box>
       </ScrollView>
     </KeyboardAvoidingView>

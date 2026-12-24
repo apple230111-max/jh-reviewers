@@ -5,14 +5,14 @@ export interface Campaign {
   id: string; kind: Kind; title: string; brand: string; category: string; area: string; region: string;
   channels: string[]; slots: number; value: number; deadline: string; announce: string | null;
   use_until: string | null; review_due: string | null; reward: string; mission: string; keywords: string[];
-  image_url: string | null; created_at: string;
+  image_url: string | null; created_at: string; owner_id?: string | null; review_status?: '검토중' | '공개' | '반려';
 }
 export interface Application {
   id: string; campaign_id: string; user_id: string; name: string; phone: string; blog: string; insta: string;
   addr: string; visitors: number | null; message: string; status: Status; review_url: string | null;
   review_at: string | null; created_at: string;
 }
-export interface Profile { id: string; name: string; phone: string; blog: string; insta: string; addr: string; is_admin: boolean }
+export interface Profile { id: string; name: string; phone: string; blog: string; insta: string; addr: string; is_admin: boolean; biz_status?: '' | '신청' | '승인' | '거절'; biz_name?: string }
 export interface Notice { id: string; title: string; body: string; banner: boolean; created_at: string }
 export interface Inquiry { id: string; company: string; person: string; phone: string; category: string; kind: string; message: string; created_at: string }
 
@@ -53,7 +53,7 @@ export const FAQ: [string, string][] = [
   ['배송형은 배송비가 있나요?', '배송비는 업체가 부담해요. 내 활동 탭에서 배송 받을 주소를 미리 저장해 주세요.'],
   ['리뷰 마감일을 넘기면 어떻게 되나요?', '기한 안에 리뷰를 등록하지 않으면 다음 신청 때 선정에서 불이익이 있을 수 있어요. 사정이 생기면 미리 연락 주세요.'],
   ['신청을 취소하고 싶어요.', '선정 발표 전이라면 내 활동 탭의 신청 내역이나 공고 화면에서 신청 취소를 누르면 돼요. 선정된 뒤에는 앱에서 취소할 수 없어요.'],
-  ['업체도 이용할 수 있나요?', '네. 더보기 > 광고주 입점 문의로 가입 신청을 남겨 주세요. 처음 가입한 업체에는 블로그 체험단 1건을 무료로 한 번 진행해 드려요.'],
+  ['업체도 이용할 수 있나요?', '네. 더보기 > 업체 가입·입점 문의에서 업체 가입을 신청해 주세요. 승인되면 내 활동 탭에서 직접 공고를 올릴 수 있고, 처음 가입한 업체에는 블로그 체험단 1건을 무료로 한 번 진행해 드려요.'],
   ['기자단과 체험단은 무엇이 다른가요?', '체험단은 한 번 방문하거나 제품을 써 보고 리뷰 1편을 쓰는 방식이고, 기자단은 몇 달 동안 정해진 주제로 꾸준히 글을 쓰는 활동이에요.'],
   ['회원 탈퇴는 어떻게 하나요?', '내 활동 탭 맨 아래의 회원 탈퇴를 누르면 바로 탈퇴되고, 신청 내역과 내 정보가 모두 지워져요.'],
 ];

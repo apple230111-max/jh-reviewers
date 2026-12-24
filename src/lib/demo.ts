@@ -11,22 +11,23 @@ const day = (n: number) => { const d = new Date(); d.setDate(d.getDate() + n); r
 const ago = (h: number) => new Date(Date.now() - h * 36e5).toISOString();
 
 export const DEMO_USERS = {
-  reviewer: { id: 'demo-reviewer', name: '김리뷰', phone: '010-1234-5678', blog: 'https://blog.naver.com/sample', insta: '', addr: '경기도 하남시 예시로 1', is_admin: false },
-  business: { id: 'demo-business', name: '예시카페 사장님', phone: '010-2222-3333', blog: '', insta: '', addr: '', is_admin: false },
-  admin: { id: 'demo-admin', name: '관리자', phone: '010-0000-0000', blog: '', insta: '', addr: '', is_admin: true },
+  reviewer: { id: 'demo-reviewer', name: '김리뷰', phone: '010-1234-5678', blog: 'https://blog.naver.com/sample', insta: '', addr: '경기도 하남시 예시로 1', is_admin: false, biz_status: '', biz_name: '' },
+  business: { id: 'demo-business', name: '예시카페 사장님', phone: '010-2222-3333', blog: '', insta: '', addr: '', is_admin: false, biz_status: '승인', biz_name: '예시카페' },
+  admin: { id: 'demo-admin', name: '관리자', phone: '010-0000-0000', blog: '', insta: '', addr: '', is_admin: true, biz_status: '', biz_name: '' },
 } as const;
 export type DemoRole = keyof typeof DEMO_USERS;
 
 const C = (o: Partial<Row>): Row => ({
   id: uid(), kind: '방문형', brand: '', category: '맛집', area: '경기', region: '하남시', channels: ['블로그'], slots: 5, value: 50000,
   deadline: day(5), announce: day(7), use_until: day(21), review_due: day(24), reward: '', mission: '방문 후 사진 15장 이상, 1,000자 이상 후기',
-  keywords: ['하남맛집'], image_url: null, created_at: ago(30), ...o,
+  keywords: ['하남맛집'], image_url: null, created_at: ago(30), owner_id: null, review_status: '공개', ...o,
 });
 const campaigns = [
   C({ id: 'c1', title: '미사 브런치 카페 2인 체험', brand: '예시카페', category: '카페', reward: '브런치 세트 2인', value: 42000, deadline: day(2), created_at: ago(10) }),
   C({ id: 'c2', title: '수제 돈가스 정식 2인', brand: '예시식당', reward: '돈가스 정식 2인', value: 30000, area: '서울', region: '송파구', deadline: day(6) }),
   C({ id: 'c3', title: '저자극 수분크림 체험단', brand: '예시코스메틱', kind: '배송형', category: '뷰티', area: '전국', region: '', channels: ['블로그', '인스타그램'], reward: '수분크림 50ml', value: 38000, slots: 10, deadline: day(9) }),
   C({ id: 'c4', title: '인테리어 시공 후기 기자단', brand: '제이에이치산업', kind: '기자단', category: '인테리어', reward: '원고료 5만원', value: 50000, slots: 3, deadline: day(12) }),
+  C({ id: 'c6', title: '예시카페 디저트 세트 체험', brand: '예시카페', category: '카페', reward: '디저트 세트 2인', value: 28000, deadline: day(10), owner_id: 'demo-business', review_status: '검토중', created_at: ago(1) }),
   C({ id: 'c5', title: '반려견 수제 간식 세트', brand: '예시펫', kind: '배송형', category: '반려동물', area: '전국', region: '', reward: '간식 3종', value: 25000, deadline: day(-1), created_at: ago(200) }),
 ];
 const db: Record<string, Row[]> = {
@@ -53,7 +54,8 @@ const db: Record<string, Row[]> = {
     { id: 'r1', user_id: 'demo-business', type: '충전', amount: 200000, depositor: '예시카페', bank: '', account: '', holder: '', status: '대기', admin_memo: '', created_at: ago(1), done_at: null },
   ],
 };
-db.profiles.push({ id: 'demo-other', name: '이체험', phone: '010-9999-8888', blog: '', insta: '', addr: '', is_admin: false });
+db.profiles.push({ id: 'demo-other', name: '이체험', phone: '010-9999-8888', blog: '', insta: '', addr: '', is_admin: false, biz_status: '', biz_name: '' });
+db.profiles.push({ id: 'demo-shop', name: '박사장', phone: '010-5555-6666', blog: '', insta: '', addr: '', is_admin: false, biz_status: '신청', biz_name: '예시 꽃집' });
 
 // ---------- 로그인 상태 ----------
 let session: any = null;
@@ -67,6 +69,7 @@ export function demoSignOut() { session = null; authListeners.forEach((f) => f('
 export const demoRole = (): DemoRole | null => (session ? (Object.keys(DEMO_USERS) as DemoRole[]).find((k) => DEMO_USERS[k].id === session.user.id) ?? null : null);
 const me = () => session?.user.id as string | undefined;
 const isAdmin = () => db.profiles.find((p) => p.id === me())?.is_admin === true;
+const isBiz = () => db.profiles.find((p) => p.id === me())?.biz_status === '승인';
 const err = (message: string) => ({ data: null, error: { message, code: 'demo' } });
 
 // ---------- 테이블별 간단한 규칙 (실제 서버 규칙을 흉내) ----------
@@ -75,11 +78,17 @@ function visible(table: string, r: Row) {
   if (table === 'likes') return r.user_id === me();
   if (table === 'profiles') return r.id === me() || isAdmin();
   if (table === 'inquiries') return isAdmin();
+  if (table === 'campaigns') return r.review_status === '공개' || r.owner_id === me() || isAdmin();
   return true;
 }
 function beforeInsert(table: string, r: Row): string | null {
   if (!me() && table !== 'campaigns') return '로그인이 필요해요.';
-  if (table === 'campaigns' || table === 'notices' || table === 'points_ledger') { if (!isAdmin()) return '관리자만 할 수 있어요.'; }
+  if (table === 'campaigns') {
+    if (!isAdmin() && !isBiz()) return '관리자나 승인된 업체만 공고를 올릴 수 있어요.';
+    if (!isAdmin()) { r.review_status = '검토중'; r.owner_id = me(); } else r.review_status ??= '공개';
+  }
+  if (table === 'notices' || table === 'points_ledger') { if (!isAdmin()) return '관리자만 할 수 있어요.'; }
+  if (table === 'applications' && db.campaigns.find((c) => c.id === r.campaign_id)?.review_status !== '공개') return '신청할 수 없는 공고예요.';
   if (table === 'applications') {
     r.status = '접수'; r.review_url = null; r.review_at = null;
     if (db.applications.some((a) => a.user_id === r.user_id && a.campaign_id === r.campaign_id)) return 'dup';
@@ -99,6 +108,11 @@ function afterUpdate(table: string, old: Row, r: Row) {
     r.done_at = now();
     if (r.status === '완료') db.points_ledger.push({ id: uid(), user_id: r.user_id, amount: r.type === '충전' ? r.amount : -r.amount, kind: r.type, memo: r.admin_memo ?? '', request_id: r.id, created_at: now() });
   }
+  if (table === 'profiles' && !isAdmin()) {
+    r.is_admin = old.is_admin;
+    if (r.biz_status !== old.biz_status && !(r.biz_status === '신청' && ['', '거절'].includes(old.biz_status))) r.biz_status = old.biz_status;
+  }
+  if (table === 'campaigns' && !isAdmin()) { r.review_status = '검토중'; r.owner_id = old.owner_id; }
   if (table === 'applications' && !isAdmin()) { r.status = old.status; if (r.review_url && old.status === '선정') r.review_at = now(); }
 }
 
@@ -138,6 +152,8 @@ class Q implements PromiseLike<any> {
     let rows = T.filter((r) => visible(this.table, r) && this.match(r));
     if (this.op === 'update') {
       if (this.table === 'point_requests' && !isAdmin()) return { data: [], error: null };
+      if (this.table === 'profiles' && !isAdmin()) rows = rows.filter((r) => r.id === me());
+      if (this.table === 'campaigns' && !isAdmin()) rows = rows.filter((r) => r.owner_id === me() && r.review_status !== '공개' && isBiz());
       rows.forEach((r) => { const old = { ...r }; Object.assign(r, this.payload); afterUpdate(this.table, old, r); });
       return this.finish(rows);
     }

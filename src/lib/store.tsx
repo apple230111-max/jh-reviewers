@@ -8,6 +8,11 @@ interface Store {
   session: Session | null;
   profile: Profile | null;
   isAdmin: boolean;
+  /** 관리자가 승인한 업체 회원 */
+  isBusiness: boolean;
+  /** 내가 올린 공고 (업체), 검토 중인 공고 (관리자) */
+  ownCampaigns: Campaign[];
+  pendingCampaigns: Campaign[];
   campaigns: Campaign[];
   counts: Record<string, number>;
   myApps: Application[];
@@ -30,7 +35,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
   const [ready, setReady] = useState(false);
   const [session, setSession] = useState<Session | null>(null);
   const [profile, setProfile] = useState<Profile | null>(null);
-  const [campaigns, setCampaigns] = useState<Campaign[]>([]);
+  const [allCampaigns, setCampaigns] = useState<Campaign[]>([]);
   const [counts, setCounts] = useState<Record<string, number>>({});
   const [myApps, setMyApps] = useState<Application[]>([]);
   const [likes, setLikes] = useState<Set<string>>(new Set());
@@ -44,6 +49,10 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
   }, []);
 
   const uid = session?.user.id;
+  // 홈에는 공개된 공고만. 업체는 자기 공고를, 관리자는 검토 중인 공고를 따로 봅니다.
+  const campaigns = useMemo(() => allCampaigns.filter((c) => (c.review_status ?? '공개') === '공개'), [allCampaigns]);
+  const ownCampaigns = useMemo(() => allCampaigns.filter((c) => uid && c.owner_id === uid), [allCampaigns, uid]);
+  const pendingCampaigns = useMemo(() => allCampaigns.filter((c) => c.review_status === '검토중'), [allCampaigns]);
 
   const refresh = useCallback(async () => {
     try {
@@ -112,8 +121,8 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
   );
 
   const value = useMemo<Store>(
-    () => ({ ready, session, profile, isAdmin: !!profile?.is_admin, campaigns, counts, myApps, likes, notices, error, refresh, toggleLike, saveProfile }),
-    [ready, session, profile, campaigns, counts, myApps, likes, notices, error, refresh, toggleLike, saveProfile],
+    () => ({ ready, session, profile, isAdmin: !!profile?.is_admin, isBusiness: profile?.biz_status === '승인', campaigns, ownCampaigns, pendingCampaigns, counts, myApps, likes, notices, error, refresh, toggleLike, saveProfile }),
+    [ready, session, profile, campaigns, ownCampaigns, pendingCampaigns, counts, myApps, likes, notices, error, refresh, toggleLike, saveProfile],
   );
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
 }
