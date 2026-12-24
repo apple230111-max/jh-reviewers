@@ -23,7 +23,7 @@ export function Field({ label, ...p }: TextInputProps & { label: string }) {
     <View style={{ marginTop: 12 }}>
       <Text style={[s.label, { color: t.ink }]}>{label}</Text>
       <TextInput
-        placeholderTextColor={t.mute}
+        placeholderTextColor={t.hint}
         {...p}
         style={[s.input, { color: t.ink, backgroundColor: t.card, borderColor: t.line }, p.multiline && { minHeight: 96, textAlignVertical: 'top' }]}
       />

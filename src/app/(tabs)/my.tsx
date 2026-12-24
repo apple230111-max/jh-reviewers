@@ -119,7 +119,7 @@ export default function My() {
             </Pressable>
             {a.status === '선정' && !a.review_url ? (
               <View style={{ flexDirection: 'row', gap: 8, marginTop: 10 }}>
-                <TextInput value={rv[a.id] ?? ''} onChangeText={(v) => setRv((o) => ({ ...o, [a.id]: v }))} placeholder="작성한 리뷰 글 주소" placeholderTextColor={t.mute} autoCapitalize="none" keyboardType="url"
+                <TextInput value={rv[a.id] ?? ''} onChangeText={(v) => setRv((o) => ({ ...o, [a.id]: v }))} placeholder="작성한 리뷰 글 주소" placeholderTextColor={t.hint} autoCapitalize="none" keyboardType="url"
                   style={{ flex: 1, borderWidth: 1, borderColor: t.line, borderRadius: 10, paddingHorizontal: 10, minHeight: 44, color: t.ink, fontSize: 16 }} />
                 <Pressable onPress={() => submitReview(a.id)} style={{ backgroundColor: t.gold, borderRadius: 10, paddingHorizontal: 14, justifyContent: 'center' }}>
                   <Text style={{ color: t.onGold, fontWeight: '700' }}>리뷰 등록</Text>

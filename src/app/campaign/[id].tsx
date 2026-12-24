@@ -108,11 +108,11 @@ export default function CampaignDetail() {
           <Box title="신청서">
             <Muted>블로그 주소와 인스타그램 주소 중 하나 이상 적어 주세요.</Muted>
             <Field label="이름" value={f.name} onChangeText={set('name')} autoComplete="name" />
-            <Field label="연락처" value={f.phone} onChangeText={set('phone')} keyboardType="phone-pad" placeholder="010-0000-0000" autoComplete="tel" />
-            <Field label="블로그 주소" value={f.blog} onChangeText={set('blog')} keyboardType="url" autoCapitalize="none" placeholder="https://blog.naver.com/아이디" />
-            <Field label="인스타그램 주소" value={f.insta} onChangeText={set('insta')} keyboardType="url" autoCapitalize="none" placeholder="https://instagram.com/아이디" />
+            <Field label="연락처" value={f.phone} onChangeText={set('phone')} keyboardType="phone-pad" placeholder="예: 010-1234-5678" autoComplete="tel" />
+            <Field label="블로그 주소" value={f.blog} onChangeText={set('blog')} keyboardType="url" autoCapitalize="none" placeholder="예: https://blog.naver.com/아이디" />
+            <Field label="인스타그램 주소" value={f.insta} onChangeText={set('insta')} keyboardType="url" autoCapitalize="none" placeholder="예: https://instagram.com/아이디" />
             <Field label="블로그 하루 방문자 수 또는 인스타그램 팔로워 수" value={f.visitors} onChangeText={set('visitors')} keyboardType="number-pad" placeholder="예: 300" />
-            <Field label="지원 동기 / 하고 싶은 말" value={f.message} onChangeText={set('message')} multiline />
+            <Field label="지원 동기 / 하고 싶은 말" value={f.message} onChangeText={set('message')} multiline placeholder="예: 이 지역에 살아서 자주 방문해요. 사진을 꼼꼼히 찍어 올릴게요." />
             <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, marginTop: 14 }}>
               <Switch value={agree} onValueChange={setAgree} trackColor={{ true: t.yel }} />
               <Text style={{ flex: 1, color: t.mute, fontSize: 14 }}>개인정보(이름, 연락처, 블로그·인스타그램 주소)를 선정 안내 목적으로 수집·이용하고, 선정되면 체험 진행을 위해 해당 광고주에게 이름·연락처·배송 주소를 제공하는 데 동의합니다.</Text>
