@@ -31,7 +31,7 @@ export default function Login() {
     <ScrollView style={{ backgroundColor: t.bg }} contentContainerStyle={{ padding: 24, paddingTop: 40 }}>
       <View style={st.logo}><Text style={st.logoText}>JH</Text></View>
       <Text style={[st.title, { color: t.ink }]}>제이에이치 리뷰어스</Text>
-      <Text style={{ color: t.mute, textAlign: 'center', marginTop: 6, marginBottom: 32 }}>간편하게 로그인하고 체험단·기자단에 신청하세요.</Text>
+      <Text style={{ color: t.mute, textAlign: 'center', marginTop: 6, marginBottom: 32 }}>{'처음이시면 버튼 한 번으로 바로 가입돼요.\n카카오나 네이버로 로그인하고 체험단·기자단에 신청하세요.'}</Text>
 
       <Pressable onPress={() => run('kakao', signInWithKakao)} style={[st.btn, { backgroundColor: '#FEE500' }]} accessibilityRole="button">
         {busy === 'kakao' ? <ActivityIndicator color="#191919" /> : <Text style={[st.btnText, { color: '#191919' }]}>카카오로 시작하기</Text>}
