@@ -1,6 +1,6 @@
 import { router, useFocusEffect } from 'expo-router';
 import React, { useCallback, useState } from 'react';
-import { Alert, Linking, Pressable, ScrollView, Switch, Text, View } from 'react-native';
+import { Alert, Linking, Pressable, ScrollView, Switch, Text, TextInput, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Box, Btn, Empty, Field, Muted } from '../../components/ui';
 import type { Application, Campaign, Inquiry, Profile, Status } from '../../lib/data';
@@ -14,6 +14,7 @@ export default function Admin() {
   const ins = useSafeAreaInsets();
   const { isAdmin, campaigns, notices, refresh, pendingCampaigns } = useStore();
   const [bizReq, setBizReq] = useState<Profile[]>([]);
+  const [notes, setNotes] = useState<Record<string, string>>({});
   const [apps, setApps] = useState<Application[]>([]);
   const [inq, setInq] = useState<Inquiry[]>([]);
   const [open, setOpen] = useState<string | null>(null);
@@ -49,14 +50,17 @@ export default function Admin() {
     if (error) return Alert.alert('저장하지 못했어요', error.message);
     setBizReq((L) => L.filter((x) => x.id !== p.id));
   };
-  const review = (c: Campaign, review_status: '공개' | '반려') =>
+  const review = (c: Campaign, review_status: '공개' | '반려') => {
+    const note = (notes[c.id] ?? '').trim();
+    if (review_status === '반려' && !note) return Alert.alert('반려 사유를 적어 주세요', '업체에게 알림으로 전달돼요.');
     Alert.alert(review_status === '공개' ? '공고 공개' : '공고 반려', review_status === '공개' ? `"${c.title}" 공고를 홈에 공개할까요?` : `"${c.title}" 공고를 반려할까요? 업체가 내용을 고쳐 다시 올릴 수 있어요.`, [
       { text: '아니요', style: 'cancel' },
       { text: review_status === '공개' ? '공개' : '반려', style: review_status === '공개' ? 'default' : 'destructive', onPress: async () => {
-        const { error } = await supabase.from('campaigns').update({ review_status }).eq('id', c.id);
+        const { error } = await supabase.from('campaigns').update({ review_status, review_note: review_status === '반려' ? note : '' }).eq('id', c.id);
         if (error) Alert.alert('저장하지 못했어요', error.message); else refresh();
       } },
     ]);
+  };
   const postNotice = async () => {
     if (!nt.title.trim()) return Alert.alert('제목을 입력해 주세요.');
     const { error } = await supabase.from('notices').insert({ title: nt.title.trim(), body: nt.body.trim(), banner: nt.banner });
@@ -70,6 +74,7 @@ export default function Admin() {
     <ScrollView style={{ backgroundColor: t.bg }} contentContainerStyle={{ paddingTop: ins.top + 16, paddingBottom: 40 }} keyboardShouldPersistTaps="handled">
       <Text style={{ fontSize: 26, fontWeight: '800', color: t.ink, marginHorizontal: 16 }}>관리자</Text>
       <View style={{ marginHorizontal: 16 }}><Btn dark title="새 모집 공고 올리기" onPress={() => router.push('/admin-campaign')} /></View>
+      <View style={{ marginHorizontal: 16 }}><Btn title="회원·업체 목록" onPress={() => router.push('/admin-members')} /></View>
 
       {bizReq.length ? (
         <Box title={`업체 가입 승인 · ${bizReq.length}건`}>
@@ -94,6 +99,8 @@ export default function Admin() {
               <Muted>{[c.brand, c.kind, c.category, `모집 ${c.slots}명`, `마감 ${md(c.deadline)}`].filter(Boolean).join(' · ')}</Muted>
               {c.reward ? <Muted>제공: {c.reward}</Muted> : null}
               {c.mission ? <Muted>미션: {c.mission}</Muted> : null}
+              <TextInput value={notes[c.id] ?? ''} onChangeText={(v) => setNotes((o) => ({ ...o, [c.id]: v }))} placeholder="반려할 때 사유 (업체에게 보여요)" placeholderTextColor={t.hint}
+                style={{ marginTop: 6, borderWidth: 1, borderColor: t.line, borderRadius: 10, paddingHorizontal: 10, minHeight: 44, color: t.ink, fontSize: 16 }} />
               <View style={{ flexDirection: 'row', gap: 16, marginTop: 6 }}>
                 <Pressable onPress={() => review(c, '공개')} hitSlop={8}><Text style={{ color: t.gold, fontWeight: '800' }}>공개</Text></Pressable>
                 <Pressable onPress={() => review(c, '반려')} hitSlop={8}><Text style={{ color: t.red, fontWeight: '700' }}>반려</Text></Pressable>

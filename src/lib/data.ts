@@ -5,7 +5,7 @@ export interface Campaign {
   id: string; kind: Kind; title: string; brand: string; category: string; area: string; region: string;
   channels: string[]; slots: number; value: number; deadline: string; announce: string | null;
   use_until: string | null; review_due: string | null; reward: string; mission: string; keywords: string[];
-  image_url: string | null; created_at: string; owner_id?: string | null; review_status?: '검토중' | '공개' | '반려';
+  image_url: string | null; created_at: string; owner_id?: string | null; review_status?: '검토중' | '공개' | '반려'; review_note?: string;
 }
 export interface Application {
   id: string; campaign_id: string; user_id: string; name: string; phone: string; blog: string; insta: string;

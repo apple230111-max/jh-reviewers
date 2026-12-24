@@ -28,6 +28,7 @@ const campaigns = [
   C({ id: 'c2', title: '수제 돈가스 정식 2인', brand: '예시식당', reward: '돈가스 정식 2인', value: 30000, area: '서울', region: '송파구', deadline: day(6) }),
   C({ id: 'c3', title: '저자극 수분크림 체험단', brand: '예시코스메틱', kind: '배송형', category: '뷰티', area: '전국', region: '', channels: ['블로그', '인스타그램'], reward: '수분크림 50ml', value: 38000, slots: 10, deadline: day(9) }),
   C({ id: 'c4', title: '인테리어 시공 후기 기자단', brand: '제이에이치산업', kind: '기자단', category: '인테리어', reward: '원고료 5만원', value: 50000, slots: 3, deadline: day(12) }),
+  C({ id: 'c7', title: '예시카페 겨울 음료 체험', brand: '예시카페', category: '카페', reward: '음료 2잔', value: 14000, deadline: day(8), owner_id: 'demo-business', review_status: '반려', review_note: '제공 내역을 더 자세히 적어 주세요.', created_at: ago(20) }),
   C({ id: 'c6', title: '예시카페 디저트 세트 체험', brand: '예시카페', category: '카페', reward: '디저트 세트 2인', value: 28000, deadline: day(10), owner_id: 'demo-business', review_status: '검토중', created_at: ago(1) }),
   C({ id: 'c5', title: '반려견 수제 간식 세트', brand: '예시펫', kind: '배송형', category: '반려동물', area: '전국', region: '', reward: '간식 3종', value: 25000, deadline: day(-1), created_at: ago(200) }),
 ];
@@ -98,6 +99,7 @@ function beforeInsert(table: string, r: Row): string | null {
     r.status = '대기'; r.done_at = null; r.admin_memo = r.admin_memo ?? '';
     if (r.type === '충전' && !isBiz() && !isAdmin()) return '충전은 승인된 업체 회원만 할 수 있어요.';
     if (r.type === '출금') {
+      if (r.amount < 10000) return '출금은 1만 원 이상부터 신청할 수 있어요.';
       const bal = db.points_ledger.filter((l) => l.user_id === r.user_id).reduce((s, l) => s + l.amount, 0);
       const pend = db.point_requests.filter((p) => p.user_id === r.user_id && p.type === '출금' && p.status === '대기').reduce((s, p) => s + p.amount, 0);
       if (r.amount > bal - pend) return '출금할 수 있는 적립금보다 많아요.';
@@ -114,7 +116,7 @@ function afterUpdate(table: string, old: Row, r: Row) {
     r.is_admin = old.is_admin;
     if (r.biz_status !== old.biz_status && !(r.biz_status === '신청' && ['', '거절'].includes(old.biz_status))) r.biz_status = old.biz_status;
   }
-  if (table === 'campaigns' && !isAdmin()) { r.review_status = '검토중'; r.owner_id = old.owner_id; }
+  if (table === 'campaigns' && !isAdmin()) { r.review_status = '검토중'; r.owner_id = old.owner_id; r.review_note = ''; }
   if (table === 'applications' && !isAdmin()) { r.status = old.status; if (r.review_url && old.status === '선정') r.review_at = now(); }
 }
 
@@ -155,13 +157,14 @@ class Q implements PromiseLike<any> {
     if (this.op === 'update') {
       if (this.table === 'point_requests' && !isAdmin()) return { data: [], error: null };
       if (this.table === 'profiles' && !isAdmin()) rows = rows.filter((r) => r.id === me());
-      if (this.table === 'campaigns' && !isAdmin()) rows = rows.filter((r) => r.owner_id === me() && r.review_status !== '공개' && isBiz());
+      if (this.table === 'campaigns' && !isAdmin()) rows = rows.filter((r) => r.owner_id === me() && isBiz());
       rows.forEach((r) => { const old = { ...r }; Object.assign(r, this.payload); afterUpdate(this.table, old, r); });
       return this.finish(rows);
     }
     if (this.op === 'delete') {
       if (this.table === 'applications' && !isAdmin()) rows = rows.filter((r) => r.user_id === me() && r.status === '접수');
-      else if (['campaigns', 'notices', 'inquiries'].includes(this.table) && !isAdmin()) rows = [];
+      else if (this.table === 'campaigns' && !isAdmin()) rows = rows.filter((r) => r.owner_id === me() && isBiz() && !db.applications.some((a) => a.campaign_id === r.id));
+      else if (['notices', 'inquiries'].includes(this.table) && !isAdmin()) rows = [];
       db[this.table] = T.filter((r) => !rows.includes(r));
       return this.finish(rows);
     }

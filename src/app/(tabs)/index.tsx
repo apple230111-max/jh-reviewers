@@ -16,7 +16,7 @@ export default function Home() {
   const t = useTheme();
   const ins = useSafeAreaInsets();
   const { width } = useWindowDimensions();
-  const { campaigns, counts, notices, profile, session, refresh, ready, error } = useStore();
+  const { campaigns, counts, notices, profile, session, refresh, ready, error, isBusiness } = useStore();
   const { unseen } = useNotifications();
   const [q, setQ] = useState('');
   const [kind, setKind] = useState<string>('전체');
@@ -70,7 +70,7 @@ export default function Home() {
             </View>
           )}
         </View>
-        <Text style={st.hero}>{session ? `${profile?.name || '리뷰어'}님,\n오늘은 어떤 체험을 해 볼까요?` : '써보고 기록하는 리뷰어를\n찾고 있어요'}</Text>
+        <Text style={st.hero}>{session && isBusiness ? `${profile?.biz_name || profile?.name || '사장'}님,\n좋은 리뷰어를 만나 보세요` : session ? `${profile?.name || '리뷰어'}님,\n오늘은 어떤 체험을 해 볼까요?` : '써보고 기록하는 리뷰어를\n찾고 있어요'}</Text>
         <View style={st.search}>
           <Ionicons name="search" size={20} color="#6b604a" />
           <TextInput value={q} onChangeText={setQ} placeholder="지역, 업체, 제품 이름으로 찾기" placeholderTextColor="#8a7f68" style={st.searchInput} returnKeyType="search" />

@@ -45,6 +45,7 @@ begin
       raise exception '충전은 승인된 업체 회원만 할 수 있어요.';  -- 리뷰어는 출금만 (2026-12-24 사용자 결정, is_business는 business.sql)
     end if;
     if new.type = '출금' then
+      if new.amount < 10000 then raise exception '출금은 1만 원 이상부터 신청할 수 있어요.'; end if;
       if new.bank = '' or new.account = '' or new.holder = '' then raise exception '출금 계좌를 입력해 주세요.'; end if;
       select coalesce(sum(amount),0) into bal from points_ledger where user_id = new.user_id;
       select coalesce(sum(amount),0) into pending from point_requests where user_id = new.user_id and type = '출금' and status = '대기';
@@ -81,3 +82,30 @@ drop policy if exists "preq insert" on public.point_requests;
 create policy "preq insert" on public.point_requests for insert with check (user_id = auth.uid());
 drop policy if exists "preq admin update" on public.point_requests;
 create policy "preq admin update" on public.point_requests for update using (public.is_admin());
+
+-- 탈퇴해도 적립금 거래 기록은 5년 보관 (전자상거래법). 2026-12-24 적용
+create table if not exists public.points_archive (
+  id uuid primary key,
+  user_id uuid not null,
+  user_name text not null default '',
+  amount integer not null,
+  kind text not null,
+  memo text not null default '',
+  created_at timestamptz not null,
+  archived_at timestamptz not null default now()
+);
+alter table public.points_archive enable row level security;
+drop policy if exists "archive admin read" on public.points_archive;
+create policy "archive admin read" on public.points_archive for select using (public.is_admin());
+
+create or replace function public.delete_my_account() returns void
+language plpgsql security definer set search_path = public, auth as $$
+begin
+  if auth.uid() is null then raise exception 'not signed in'; end if;
+  insert into public.points_archive(id, user_id, user_name, amount, kind, memo, created_at)
+    select l.id, l.user_id, coalesce(p.name, ''), l.amount, l.kind, l.memo, l.created_at
+    from public.points_ledger l left join public.profiles p on p.id = l.user_id
+    where l.user_id = auth.uid()
+  on conflict (id) do nothing;
+  delete from auth.users where id = auth.uid();
+end $$;

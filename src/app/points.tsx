@@ -40,6 +40,7 @@ export default function Points() {
   const send = async () => {
     const amount = Number(f.amount.replace(/[^0-9]/g, ''));
     if (!amount || amount < 1000) return Alert.alert('1,000원 이상 입력해 주세요.');
+    if (mode === '출금' && amount < 10000) return Alert.alert('출금은 1만 원 이상부터 신청할 수 있어요.');
     if (mode === '충전' && !f.depositor.trim()) return Alert.alert('입금자명을 입력해 주세요.');
     if (mode === '출금' && (!f.bank.trim() || !f.account.trim() || !f.holder.trim())) return Alert.alert('은행, 계좌번호, 예금주를 입력해 주세요.');
     if (mode === '출금' && amount > balance - pendingOut) return Alert.alert('출금할 수 있는 적립금보다 많아요.');
@@ -74,7 +75,7 @@ export default function Points() {
         <Box title={`${mode} 신청`}>
           <Muted>{mode === '충전' ? '업체 회원이 모집 비용으로 쓸 적립금을 충전해요. 신청 후 회사 계좌로 입금하시면 확인 후 넣어 드려요.' : (isBusiness ? '남은 적립금을 내 계좌로 돌려받아요. 관리자가 확인한 뒤 보내 드려요.' : '리뷰 활동으로 받은 적립금을 내 계좌로 받아요. 관리자가 확인한 뒤 보내 드려요.')}</Muted>
           {mode === '충전' ? <Text style={{ color: t.ink, fontWeight: '700', marginTop: 8 }}>{COMPANY.bankAccount ? `입금 계좌: ${COMPANY.bankAccount}` : '입금 계좌는 신청 후 담당자가 안내해 드려요.'}</Text> : null}
-          <Field label="금액(원)" value={f.amount} onChangeText={set('amount')} keyboardType="number-pad" placeholder="예: 50000" />
+          <Field label="금액(원)" value={f.amount} onChangeText={set('amount')} keyboardType="number-pad" placeholder={mode === '출금' ? '1만 원 이상, 수수료 없음' : '예: 50000'} />
           {mode === '충전' ? <Field label="입금자명" value={f.depositor} onChangeText={set('depositor')} /> : (
             <>
               <Field label="은행" value={f.bank} onChangeText={set('bank')} />

@@ -57,3 +57,25 @@ alter policy "applications insert" on public.applications
 -- 관리자가 업체 신청을 승인·거절할 수 있게
 drop policy if exists "profiles admin update" on public.profiles;
 create policy "profiles admin update" on public.profiles for update using (public.is_admin()) with check (public.is_admin());
+
+-- 2026-12-24 추가: 반려 사유, 업체가 자기 공고 수정(다시 검토) · 신청자 없는 공고 내리기
+alter table public.campaigns add column if not exists review_note text not null default '';
+create or replace function public.guard_campaign() returns trigger
+language plpgsql security definer set search_path = public as $$
+begin
+  if not public.is_admin() then
+    new.review_status := '검토중';
+    new.owner_id := auth.uid();
+    new.review_note := '';
+  end if;
+  return new;
+end $$;
+alter policy "campaigns business update" on public.campaigns using (owner_id = auth.uid() and public.is_business());
+drop policy if exists "campaigns business delete" on public.campaigns;
+-- 업체는 신청서를 볼 수 없어서(RLS) 신청 여부는 security definer 함수로 확인
+create or replace function public.campaign_has_applications(cid uuid) returns boolean
+language sql stable security definer set search_path = public as $$
+  select exists (select 1 from public.applications where campaign_id = cid);
+$$;
+create policy "campaigns business delete" on public.campaigns for delete using (
+  owner_id = auth.uid() and public.is_business() and not public.campaign_has_applications(id));

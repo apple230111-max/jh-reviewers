@@ -1,6 +1,6 @@
 import { Image } from 'expo-image';
 import * as ImagePicker from 'expo-image-picker';
-import { router } from 'expo-router';
+import { router, Stack, useLocalSearchParams } from 'expo-router';
 import React, { useState } from 'react';
 import { Alert, KeyboardAvoidingView, Platform, Pressable, ScrollView, Text, View } from 'react-native';
 import { Box, Btn, Chip, Field, Muted } from '../components/ui';
@@ -13,13 +13,20 @@ const isDate = (s: string) => /^\d{4}-\d{2}-\d{2}$/.test(s);
 
 export default function AdminCampaign() {
   const t = useTheme();
-  const { refresh, isAdmin, isBusiness, profile } = useStore();
-  const [kind, setKind] = useState<Kind>('방문형');
-  const [category, setCategory] = useState('맛집');
-  const [area, setArea] = useState('서울');
-  const [channels, setChannels] = useState<string[]>(['블로그']);
+  const { refresh, isAdmin, isBusiness, profile, ownCampaigns, campaigns } = useStore();
+  // id가 있으면 수정 화면 (업체는 자기 공고만)
+  const editId = useLocalSearchParams<{ id?: string }>().id;
+  const editing = editId ? [...ownCampaigns, ...campaigns].find((c) => c.id === editId) : undefined;
+  const [kind, setKind] = useState<Kind>(editing?.kind ?? '방문형');
+  const [category, setCategory] = useState(editing?.category ?? '맛집');
+  const [area, setArea] = useState(editing?.area ?? '서울');
+  const [channels, setChannels] = useState<string[]>(editing?.channels ?? ['블로그']);
   const [img, setImg] = useState<ImagePicker.ImagePickerAsset | null>(null);
-  const [f, setF] = useState({ title: '', brand: profile?.biz_name ?? '', region: '', slots: '', value: '', deadline: '', announce: '', use_until: '', review_due: '', reward: '', mission: '', keywords: '' });
+  const [f, setF] = useState(editing ? {
+    title: editing.title, brand: editing.brand ?? '', region: editing.region ?? '', slots: String(editing.slots), value: editing.value ? String(editing.value) : '',
+    deadline: editing.deadline, announce: editing.announce ?? '', use_until: editing.use_until ?? '', review_due: editing.review_due ?? '',
+    reward: editing.reward ?? '', mission: editing.mission ?? '', keywords: (editing.keywords ?? []).join(', '),
+  } : { title: '', brand: profile?.biz_name ?? '', region: '', slots: '', value: '', deadline: '', announce: '', use_until: '', review_due: '', reward: '', mission: '', keywords: '' });
   const [busy, setBusy] = useState(false);
   const set = (k: keyof typeof f) => (v: string) => setF((o) => ({ ...o, [k]: v }));
 
@@ -35,7 +42,7 @@ export default function AdminCampaign() {
     if (!channels.length) return Alert.alert('리뷰 채널을 하나 이상 골라 주세요.');
     setBusy(true);
     try {
-      let image_url: string | null = null;
+      let image_url: string | null = editing?.image_url ?? null;
       if (img) {
         const path = `${Date.now()}-${Math.random().toString(36).slice(2)}.jpg`;
         const buf = await (await fetch(img.uri)).arrayBuffer();
@@ -43,16 +50,17 @@ export default function AdminCampaign() {
         if (up.error) throw up.error;
         image_url = supabase.storage.from('campaign-images').getPublicUrl(path).data.publicUrl;
       }
-      const { error } = await supabase.from('campaigns').insert({
+      const row = {
         kind, category, area, channels, title: f.title.trim(), brand: f.brand.trim(), region: f.region.trim(),
         slots: Number(f.slots), value: Number(f.value) || 0, deadline: f.deadline,
         announce: f.announce || null, use_until: f.use_until || null, review_due: f.review_due || null,
         reward: f.reward.trim(), mission: f.mission.trim(), keywords: f.keywords.split(',').map((s) => s.trim()).filter(Boolean), image_url,
-      });
+      };
+      const { error } = editing ? await supabase.from('campaigns').update(row).eq('id', editing.id) : await supabase.from('campaigns').insert(row);
       if (error) throw error;
       await refresh();
-      if (isAdmin) Alert.alert('공고를 올렸어요');
-      else Alert.alert('공고를 보냈어요', '관리자가 확인한 뒤 홈에 공개돼요. 내 활동 탭에서 상태를 볼 수 있어요.');
+      if (isAdmin) Alert.alert(editing ? '공고를 고쳤어요' : '공고를 올렸어요');
+      else Alert.alert(editing ? '고친 공고를 보냈어요' : '공고를 보냈어요', '관리자가 확인한 뒤 홈에 공개돼요. 내 활동 탭에서 상태를 볼 수 있어요.');
       router.back();
     } catch (e: any) {
       Alert.alert('저장하지 못했어요', e?.message ?? '');
@@ -71,9 +79,11 @@ export default function AdminCampaign() {
   return (
     <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
       <ScrollView style={{ backgroundColor: t.bg }} contentContainerStyle={{ paddingBottom: 40 }} keyboardShouldPersistTaps="handled">
+        <Stack.Screen options={{ title: editing ? '모집 공고 고치기' : '모집 공고 올리기' }} />
         {!isAdmin ? (
           <View style={{ marginHorizontal: 16, marginTop: 12, padding: 12, borderRadius: 12, backgroundColor: t.soft }}>
-            <Text style={{ color: t.ink }}>올린 공고는 관리자가 확인한 뒤 홈에 공개돼요. 처음 가입한 업체는 블로그 1건이 무료예요.</Text>
+            <Text style={{ color: t.ink }}>{editing ? '공고를 고치면 다시 관리자 확인을 거쳐요. 확인 전까지는 홈에서 잠시 내려가요.' : '올린 공고는 관리자가 확인한 뒤 홈에 공개돼요. 처음 가입한 업체는 블로그 1건이 무료예요.'}</Text>
+            {editing?.review_status === '반려' && editing.review_note ? <Text style={{ color: t.red, marginTop: 6 }}>반려 사유: {editing.review_note}</Text> : null}
           </View>
         ) : null}
         <Box>
@@ -83,7 +93,7 @@ export default function AdminCampaign() {
           <Field label="업체·브랜드명" value={f.brand} onChangeText={set('brand')} />
           {lab('대표 사진')}
           <Pressable onPress={pick} style={{ marginTop: 6, height: 140, width: 140, borderRadius: 12, borderWidth: 1, borderColor: t.line, backgroundColor: t.card, alignItems: 'center', justifyContent: 'center', overflow: 'hidden' }}>
-            {img ? <Image source={{ uri: img.uri }} style={{ width: 140, height: 140 }} /> : <Muted>사진 고르기</Muted>}
+            {img ? <Image source={{ uri: img.uri }} style={{ width: 140, height: 140 }} /> : editing?.image_url ? <Image source={{ uri: editing.image_url }} style={{ width: 140, height: 140 }} /> : <Muted>사진 고르기</Muted>}
           </Pressable>
           {lab('리뷰 채널')}{chips(CHANNELS, channels, (x) => setChannels((L) => (L.includes(x) ? L.filter((y) => y !== x) : [...L, x])))}
           {lab('지역')}{chips(AREAS, area, setArea)}
@@ -97,7 +107,7 @@ export default function AdminCampaign() {
           <Field label="제공 내역" value={f.reward} onChangeText={set('reward')} multiline />
           <Field label="미션" value={f.mission} onChangeText={set('mission')} multiline placeholder="예: 사진 15장 이상, 1,000자 이상, 지도 첨부" />
           <Field label="키워드 (쉼표로 구분)" value={f.keywords} onChangeText={set('keywords')} />
-          <Btn dark title={isAdmin ? '공고 올리기' : '검토 요청하고 올리기'} busy={busy} onPress={save} />
+          <Btn dark title={editing ? (isAdmin ? '고친 내용 저장' : '고치고 다시 검토 요청') : isAdmin ? '공고 올리기' : '검토 요청하고 올리기'} busy={busy} onPress={save} />
         </Box>
       </ScrollView>
     </KeyboardAvoidingView>

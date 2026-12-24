@@ -49,11 +49,28 @@ export default function My() {
     Alert.alert('리뷰를 등록했어요', '수고하셨어요!');
   };
 
-  const confirmDelete = () =>
-    Alert.alert('회원 탈퇴', '탈퇴하면 신청 내역과 내 정보가 모두 지워지고 되돌릴 수 없어요. 탈퇴할까요?', [
+  const takeDown = (id: string, title: string, n: number) => {
+    if (n > 0) return Alert.alert('내릴 수 없어요', '이미 신청자가 있는 공고는 직접 내릴 수 없어요. 관리자에게 문의해 주세요.');
+    Alert.alert('공고 내리기', `"${title}" 공고를 내릴까요? 내리면 되돌릴 수 없어요.`, [
+      { text: '아니요', style: 'cancel' },
+      { text: '내리기', style: 'destructive', onPress: async () => {
+        const { data, error } = await supabase.from('campaigns').delete().eq('id', id).select('id');
+        if (error || !data?.length) return Alert.alert('내리지 못했어요', '신청자가 있으면 관리자에게 문의해 주세요.');
+        await refresh();
+      } },
+    ]);
+  };
+  const confirmDelete = async () => {
+    // 남은 적립금이 있으면 먼저 알려 줍니다 (탈퇴하면 소멸)
+    const { data } = await supabase.from('points_ledger').select('amount').eq('user_id', session.user.id);
+    const bal = ((data as { amount: number }[]) ?? []).reduce((a, r) => a + r.amount, 0);
+    const warn = bal > 0 ? `남은 적립금 ${bal.toLocaleString('ko-KR')}원이 사라져요. 먼저 출금하시길 권해요.\n\n` : '';
+    Alert.alert('회원 탈퇴', `${warn}탈퇴하면 신청 내역과 내 정보가 모두 지워지고 되돌릴 수 없어요. 탈퇴할까요?`, [
+      ...(bal > 0 ? [{ text: '적립금 보기', onPress: () => router.push('/points') }] : []),
       { text: '취소', style: 'cancel' },
       { text: '탈퇴', style: 'destructive', onPress: async () => { try { await deleteAccount(); await refresh(); } catch (e: any) { Alert.alert('탈퇴하지 못했어요', e?.message ?? ''); } } },
     ]);
+  };
 
   const nm = profile?.name || '리뷰어';
   return (
@@ -69,6 +86,7 @@ export default function My() {
           <Muted>{isAdmin ? '관리자 계정' : isBusiness ? '업체 계정' : '리뷰어 계정'}</Muted>
         </View>
       </Box>
+      {!isBusiness ? (<>
       <Box title={`리뷰어 등급 · ${g.name}`}>
         <Muted>완료한 리뷰 {done}건{g.next ? ` · ${g.next[0]}까지 ${g.next[1] - done}건 남았어요` : ' · 최고 등급이에요'}</Muted>
         <View style={{ height: 8, borderRadius: 4, backgroundColor: t.line, marginTop: 8, overflow: 'hidden' }}><View style={{ width: `${pct}%`, height: '100%', backgroundColor: t.yel }} /></View>
@@ -80,18 +98,26 @@ export default function My() {
           </Pressable>
         ))}
       </Box>
+      </>) : null}
 
       {isBusiness ? (
         <Box title={`업체 회원 · ${profile?.biz_name || '내 업체'}`}>
           <Btn dark title="모집 공고 올리기" onPress={() => router.push('/admin-campaign')} />
           {ownCampaigns.length ? ownCampaigns.map((c) => (
-            <Pressable key={c.id} onPress={() => (c.review_status === '공개' ? router.push(`/campaign/${c.id}`) : null)} style={{ flexDirection: 'row', alignItems: 'center', paddingVertical: 10, borderBottomWidth: 1, borderBottomColor: t.line, gap: 8 }}>
-              <View style={{ flex: 1 }}>
-                <Text style={{ color: t.ink, fontWeight: '700' }} numberOfLines={1}>{c.title}</Text>
-                <Muted>마감 {md(c.deadline)} · 신청 {counts[c.id] ?? 0}명 / 모집 {c.slots}명</Muted>
+            <View key={c.id} style={{ paddingVertical: 10, borderBottomWidth: 1, borderBottomColor: t.line }}>
+              <Pressable onPress={() => (c.review_status === '공개' ? router.push(`/campaign/${c.id}`) : null)} style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+                <View style={{ flex: 1 }}>
+                  <Text style={{ color: t.ink, fontWeight: '700' }} numberOfLines={1}>{c.title}</Text>
+                  <Muted>마감 {md(c.deadline)} · 신청 {counts[c.id] ?? 0}명 / 모집 {c.slots}명</Muted>
+                </View>
+                <Text style={{ fontWeight: '800', fontSize: 13, color: c.review_status === '공개' ? t.gold : c.review_status === '반려' ? t.red : t.mute }}>{c.review_status === '검토중' ? '검토 중' : c.review_status === '반려' ? '반려됨' : '공개 중'}</Text>
+              </Pressable>
+              {c.review_status === '반려' && c.review_note ? <Text style={{ color: t.red, marginTop: 4, fontSize: 14 }}>반려 사유: {c.review_note}</Text> : null}
+              <View style={{ flexDirection: 'row', gap: 18, marginTop: 6 }}>
+                <Pressable onPress={() => router.push({ pathname: '/admin-campaign', params: { id: c.id } })} hitSlop={8} accessibilityRole="button"><Text style={{ color: t.gold, fontWeight: '700' }}>고치기</Text></Pressable>
+                <Pressable onPress={() => takeDown(c.id, c.title, counts[c.id] ?? 0)} hitSlop={8} accessibilityRole="button"><Text style={{ color: t.red, fontWeight: '700' }}>내리기</Text></Pressable>
               </View>
-              <Text style={{ fontWeight: '800', fontSize: 13, color: c.review_status === '공개' ? t.gold : c.review_status === '반려' ? t.red : t.mute }}>{c.review_status === '검토중' ? '검토 중' : c.review_status === '반려' ? '반려됨' : '공개 중'}</Text>
-            </Pressable>
+            </View>
           )) : <Muted style={{ marginTop: 8 }}>아직 올린 공고가 없어요.</Muted>}
           <Muted style={{ marginTop: 8 }}>신청자 선정은 관리자와 상의해 진행해요.</Muted>
         </Box>
@@ -104,8 +130,8 @@ export default function My() {
           <Text style={{ color: t.gold, fontWeight: '700' }}>충전 · 출금 · 내역  ›</Text>
         </Pressable>
       </Box>
-      <Text style={{ color: t.ink, fontSize: 19, fontWeight: '700', marginHorizontal: 16, marginTop: 20 }}>내 신청 내역</Text>
-      {myApps.length ? myApps.map((a) => {
+      {isBusiness && !myApps.length ? null : <Text style={{ color: t.ink, fontSize: 19, fontWeight: '700', marginHorizontal: 16, marginTop: 20 }}>내 신청 내역</Text>}
+      {isBusiness && !myApps.length ? null : myApps.length ? myApps.map((a) => {
         const c = campaigns.find((x) => x.id === a.campaign_id);
         return (
           <Box key={a.id}>
@@ -137,7 +163,7 @@ export default function My() {
         );
       }) : <Empty text={'아직 신청한 공고가 없어요.\n홈에서 마음에 드는 공고를 골라 보세요.'} />}
 
-      <Box title="신청자 정보">
+      <Box title={isBusiness ? '담당자 정보' : '신청자 정보'}>
         <Muted>한 번 저장해 두면 신청서에 자동으로 채워져요.</Muted>
         <Field label="이름" value={f.name} onChangeText={set('name')} />
         <Field label="연락처" value={f.phone} onChangeText={set('phone')} keyboardType="phone-pad" />
