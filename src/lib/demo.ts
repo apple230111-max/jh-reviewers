@@ -13,6 +13,7 @@ const ago = (h: number) => new Date(Date.now() - h * 36e5).toISOString();
 export const DEMO_USERS = {
   reviewer: { id: 'demo-reviewer', name: '김리뷰', phone: '010-1234-5678', blog: 'https://blog.naver.com/sample', insta: '', addr: '경기도 하남시 예시로 1', is_admin: false, biz_status: '', biz_name: '' },
   business: { id: 'demo-business', name: '예시카페 사장님', phone: '010-2222-3333', blog: '', insta: '', addr: '', is_admin: false, biz_status: '승인', biz_name: '예시카페' },
+  newbiz: { id: 'demo-newbiz', name: '새 업체 회원', phone: '', blog: '', insta: '', addr: '', is_admin: false, biz_status: '', biz_name: '' },
   admin: { id: 'demo-admin', name: '관리자', phone: '010-0000-0000', blog: '', insta: '', addr: '', is_admin: true, biz_status: '', biz_name: '' },
 } as const;
 export type DemoRole = keyof typeof DEMO_USERS;
@@ -95,6 +96,7 @@ function beforeInsert(table: string, r: Row): string | null {
   }
   if (table === 'point_requests') {
     r.status = '대기'; r.done_at = null; r.admin_memo = r.admin_memo ?? '';
+    if (r.type === '충전' && !isBiz() && !isAdmin()) return '충전은 승인된 업체 회원만 할 수 있어요.';
     if (r.type === '출금') {
       const bal = db.points_ledger.filter((l) => l.user_id === r.user_id).reduce((s, l) => s + l.amount, 0);
       const pend = db.point_requests.filter((p) => p.user_id === r.user_id && p.type === '출금' && p.status === '대기').reduce((s, p) => s + p.amount, 0);

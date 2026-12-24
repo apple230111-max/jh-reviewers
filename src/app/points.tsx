@@ -13,7 +13,9 @@ const won = (n: number) => `${n.toLocaleString('ko-KR')}원`;
 /** 적립금: 잔액, 충전·출금 신청, 내역. 돈은 계좌이체로 오가고 관리자가 확인 후 반영합니다. */
 export default function Points() {
   const t = useTheme();
-  const { session } = useStore();
+  const { session, isBusiness, isAdmin } = useStore();
+  // 리뷰어는 출금만, 업체(와 관리자)는 충전과 출금 둘 다
+  const modes = (isBusiness || isAdmin ? ['충전', '출금'] : ['출금']) as ('충전' | '출금')[];
   const [list, setList] = useState<Entry[]>([]);
   const [reqs, setReqs] = useState<Req[]>([]);
   const [mode, setMode] = useState<'충전' | '출금' | null>(null);
@@ -60,7 +62,7 @@ export default function Points() {
         <Text style={{ color: t.darkInk, fontSize: 32, fontWeight: '900', marginTop: 4 }}>{won(balance)}</Text>
         {pendingOut ? <Text style={{ color: t.darkInk, opacity: 0.8, marginTop: 4 }}>출금 처리 중 {won(pendingOut)}</Text> : null}
         <View style={{ flexDirection: 'row', gap: 10, marginTop: 16 }}>
-          {(['충전', '출금'] as const).map((m) => (
+          {modes.map((m) => (
             <Pressable key={m} onPress={() => setMode(mode === m ? null : m)} style={{ flex: 1, minHeight: 44, borderRadius: 10, backgroundColor: mode === m ? t.darkInk : 'transparent', borderWidth: 1.5, borderColor: t.darkInk, alignItems: 'center', justifyContent: 'center' }} accessibilityRole="button">
               <Text style={{ color: mode === m ? t.dark : t.darkInk, fontWeight: '800', fontSize: 16 }}>{m}하기</Text>
             </Pressable>
@@ -70,7 +72,7 @@ export default function Points() {
 
       {mode ? (
         <Box title={`${mode} 신청`}>
-          <Muted>{mode === '충전' ? '업체 회원이 모집 비용으로 쓸 적립금을 충전해요. 신청 후 회사 계좌로 입금하시면 확인 후 넣어 드려요.' : '리뷰 활동으로 받은 적립금을 내 계좌로 받아요. 관리자가 확인한 뒤 보내 드려요.'}</Muted>
+          <Muted>{mode === '충전' ? '업체 회원이 모집 비용으로 쓸 적립금을 충전해요. 신청 후 회사 계좌로 입금하시면 확인 후 넣어 드려요.' : (isBusiness ? '남은 적립금을 내 계좌로 돌려받아요. 관리자가 확인한 뒤 보내 드려요.' : '리뷰 활동으로 받은 적립금을 내 계좌로 받아요. 관리자가 확인한 뒤 보내 드려요.')}</Muted>
           {mode === '충전' ? <Text style={{ color: t.ink, fontWeight: '700', marginTop: 8 }}>{COMPANY.bankAccount ? `입금 계좌: ${COMPANY.bankAccount}` : '입금 계좌는 신청 후 담당자가 안내해 드려요.'}</Text> : null}
           <Field label="금액(원)" value={f.amount} onChangeText={set('amount')} keyboardType="number-pad" placeholder="예: 50000" />
           {mode === '충전' ? <Field label="입금자명" value={f.depositor} onChangeText={set('depositor')} /> : (

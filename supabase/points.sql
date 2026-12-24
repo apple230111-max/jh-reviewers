@@ -41,6 +41,9 @@ declare bal int; pending int;
 begin
   if tg_op = 'INSERT' then
     new.status := '대기'; new.done_at := null; new.admin_memo := '';
+    if new.type = '충전' and not (public.is_business() or public.is_admin()) then
+      raise exception '충전은 승인된 업체 회원만 할 수 있어요.';  -- 리뷰어는 출금만 (2026-12-24 사용자 결정, is_business는 business.sql)
+    end if;
     if new.type = '출금' then
       if new.bank = '' or new.account = '' or new.holder = '' then raise exception '출금 계좌를 입력해 주세요.'; end if;
       select coalesce(sum(amount),0) into bal from points_ledger where user_id = new.user_id;

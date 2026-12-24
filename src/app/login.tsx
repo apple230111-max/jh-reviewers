@@ -2,9 +2,9 @@ import * as AppleAuthentication from 'expo-apple-authentication';
 import { router, Stack, useLocalSearchParams } from 'expo-router';
 import React, { useEffect, useState } from 'react';
 import { ActivityIndicator, Alert, Platform, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
-import { Muted } from '../components/ui';
+import { Field, Muted } from '../components/ui';
 import { appleAvailable, signInWithApple, signInWithKakao, signInWithNaver } from '../lib/auth';
-import { configured } from '../lib/supabase';
+import { configured, DEMO, supabase } from '../lib/supabase';
 import { useStore } from '../lib/store';
 import { useTheme } from '../lib/theme';
 
@@ -15,13 +15,31 @@ export default function Login() {
   const verb = signup ? '가입하기' : '시작하기';
   const [apple, setApple] = useState(false);
   const [busy, setBusy] = useState<string | null>(null);
+  const [type, setType] = useState<'리뷰어' | '업체'>('리뷰어');
+  const [bizName, setBizName] = useState('');
   useEffect(() => { appleAvailable().then(setApple); }, []);
 
   const run = async (name: string, fn: () => Promise<boolean>) => {
     if (!configured) return Alert.alert('설정이 필요해요', '서버 주소가 아직 연결되지 않았어요.');
+    const asBiz = signup && type === '업체';
+    if (asBiz && !bizName.trim()) return Alert.alert('업체명을 입력해 주세요.');
     setBusy(name);
     try {
-      if (await fn()) { await refresh(); router.back(); }
+      if (await fn()) {
+        if (asBiz) {
+          if (DEMO) require('../lib/demo').demoSignIn('newbiz');
+          const { data } = await supabase.auth.getUser();
+          const uid = data.user?.id;
+          if (uid) {
+            const { data: p } = await supabase.from('profiles').select('biz_status').eq('id', uid).maybeSingle();
+            const cur = (p as { biz_status?: string } | null)?.biz_status ?? '';
+            if (cur === '' || cur === '거절') await supabase.from('profiles').update({ biz_status: '신청', biz_name: bizName.trim() }).eq('id', uid);
+          }
+        }
+        await refresh();
+        router.back();
+        if (asBiz) Alert.alert('업체 가입 신청을 받았어요', '관리자가 확인하고 승인하면, 내 활동 탭에서 모집 공고를 올릴 수 있어요.');
+      }
     } catch (e: any) {
       Alert.alert('로그인하지 못했어요', e?.message ?? '잠시 후 다시 시도해 주세요.');
     } finally {
@@ -34,7 +52,27 @@ export default function Login() {
       <Stack.Screen options={{ title: signup ? '회원가입' : '로그인' }} />
       <View style={st.logo}><Text style={st.logoText}>JH</Text></View>
       <Text style={[st.title, { color: t.ink }]}>제이에이치 리뷰어스</Text>
-      <Text style={{ color: t.mute, textAlign: 'center', marginTop: 6, marginBottom: 32 }}>{signup ? '카카오나 네이버 계정으로 버튼 한 번이면 가입돼요.\n따로 아이디나 비밀번호를 만들 필요가 없어요.' : '카카오나 네이버로 로그인하고 체험단·기자단에 신청하세요.\n처음이시면 로그인과 함께 바로 가입돼요.'}</Text>
+      <Text style={{ color: t.mute, textAlign: 'center', marginTop: 6, marginBottom: 24 }}>{signup ? '카카오나 네이버 계정으로 버튼 한 번이면 가입돼요.\n따로 아이디나 비밀번호를 만들 필요가 없어요.' : '카카오나 네이버로 로그인하고 체험단·기자단에 신청하세요.\n처음이시면 로그인과 함께 바로 가입돼요.'}</Text>
+
+      {signup ? (
+        <View style={{ marginBottom: 12 }}>
+          <Text style={{ color: t.ink, fontWeight: '800', fontSize: 16, marginBottom: 8 }}>어떤 회원으로 가입하시나요?</Text>
+          <View style={{ flexDirection: 'row', gap: 10 }}>
+            {(['리뷰어', '업체'] as const).map((k) => (
+              <Pressable key={k} onPress={() => setType(k)} style={[st.type, { borderColor: type === k ? t.dark : t.line, backgroundColor: type === k ? t.dark : t.card }]} accessibilityRole="radio" accessibilityState={{ checked: type === k }}>
+                <Text style={{ color: type === k ? t.darkInk : t.ink, fontWeight: '800', fontSize: 17 }}>{k}</Text>
+                <Text style={{ color: type === k ? t.darkInk : t.mute, fontSize: 13, marginTop: 4, textAlign: 'center' }}>{k === '리뷰어' ? '체험단·기자단에 신청해요' : '모집 공고를 올려요'}</Text>
+              </Pressable>
+            ))}
+          </View>
+          {type === '업체' ? (
+            <>
+              <Field label="업체명" value={bizName} onChangeText={setBizName} placeholder="예: 미사 브런치 카페" />
+              <Muted style={{ marginTop: 6 }}>관리자가 확인한 뒤 승인하면 공고를 올릴 수 있어요. 처음 가입한 업체는 블로그 1건이 무료예요.</Muted>
+            </>
+          ) : null}
+        </View>
+      ) : null}
 
       <Pressable onPress={() => run('kakao', signInWithKakao)} style={[st.btn, { backgroundColor: '#FEE500' }]} accessibilityRole="button">
         {busy === 'kakao' ? <ActivityIndicator color="#191919" /> : <Text style={[st.btnText, { color: '#191919' }]}>{`카카오로 ${verb}`}</Text>}
@@ -67,4 +105,5 @@ const st = StyleSheet.create({
   title: { fontSize: 24, fontWeight: '800', textAlign: 'center', marginTop: 16 },
   btn: { height: 52, borderRadius: 12, alignItems: 'center', justifyContent: 'center', marginTop: 12 },
   btnText: { fontSize: 17, fontWeight: '700' },
+  type: { flex: 1, borderWidth: 2, borderRadius: 14, paddingVertical: 14, paddingHorizontal: 8, alignItems: 'center' },
 });
