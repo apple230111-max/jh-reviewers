@@ -28,8 +28,8 @@ const campaigns = [
   C({ id: 'c2', title: '수제 돈가스 정식 2인', brand: '예시식당', reward: '돈가스 정식 2인', value: 30000, area: '서울', region: '송파구', deadline: day(6) }),
   C({ id: 'c3', title: '저자극 수분크림 체험단', brand: '예시코스메틱', kind: '배송형', category: '뷰티', area: '전국', region: '', channels: ['블로그', '인스타그램'], reward: '수분크림 50ml', value: 38000, slots: 10, deadline: day(9) }),
   C({ id: 'c4', title: '인테리어 시공 후기 기자단', brand: '제이에이치산업', kind: '기자단', category: '인테리어', reward: '원고료 5만원', value: 50000, slots: 3, deadline: day(12) }),
-  C({ id: 'c7', title: '예시카페 겨울 음료 체험', brand: '예시카페', category: '카페', reward: '음료 2잔', value: 14000, deadline: day(8), owner_id: 'demo-business', review_status: '반려', review_note: '제공 내역을 더 자세히 적어 주세요.', created_at: ago(20) }),
-  C({ id: 'c6', title: '예시카페 디저트 세트 체험', brand: '예시카페', category: '카페', reward: '디저트 세트 2인', value: 28000, deadline: day(10), owner_id: 'demo-business', review_status: '검토중', created_at: ago(1) }),
+  C({ id: 'c7', title: '예시카페 겨울 음료 체험', brand: '예시카페', category: '카페', reward: '음료 2잔', value: 14000, deadline: day(8), owner_id: 'demo-business', review_status: '반려', review_note: '제공 내역을 더 자세히 적어 주세요.', created_at: ago(20), reward_points: 5000 }),
+  C({ id: 'c6', title: '예시카페 디저트 세트 체험', brand: '예시카페', category: '카페', reward: '디저트 세트 2인', value: 28000, deadline: day(10), owner_id: 'demo-business', review_status: '검토중', created_at: ago(1), reward_points: 8000 }),
   C({ id: 'c5', title: '반려견 수제 간식 세트', brand: '예시펫', kind: '배송형', category: '반려동물', area: '전국', region: '', reward: '간식 3종', value: 25000, deadline: day(-1), created_at: ago(200) }),
 ];
 const db: Record<string, Row[]> = {
@@ -42,7 +42,7 @@ const db: Record<string, Row[]> = {
     { id: 'a1', campaign_id: 'c2', user_id: 'demo-reviewer', name: '김리뷰', phone: '010-1234-5678', blog: 'https://blog.naver.com/sample', insta: '', addr: '', visitors: 2, message: '송파에 살아서 자주 가요.', status: '접수', review_url: null, review_at: null, created_at: ago(20) },
     { id: 'a2', campaign_id: 'c5', user_id: 'demo-reviewer', name: '김리뷰', phone: '010-1234-5678', blog: 'https://blog.naver.com/sample', insta: '', addr: '경기도 하남시 예시로 1', visitors: null, message: '', status: '선정', review_url: null, review_at: null, created_at: ago(150) },
     { id: 'a3', campaign_id: 'c1', user_id: 'demo-other', name: '이체험', phone: '010-9999-8888', blog: 'https://blog.naver.com/sample2', insta: '', addr: '', visitors: 350, message: '브런치 좋아해요. 사진 꼼꼼히 찍을게요.', status: '접수', review_url: null, review_at: null, created_at: ago(5), biz_consent: true },
-    { id: 'a4', campaign_id: 'c1', user_id: 'demo-third', name: '박후기', phone: '010-7777-6666', blog: '', insta: 'https://instagram.com/sample3', addr: '', visitors: 1200, message: '미사동 주민이에요.', status: '선정', review_url: 'https://blog.naver.com/sample3/1', review_at: ago(2), created_at: ago(9), biz_consent: true },
+    { id: 'a4', campaign_id: 'c1', user_id: 'demo-third', name: '박후기', phone: '010-7777-6666', blog: '', insta: 'https://instagram.com/sample3', addr: '', visitors: 1200, message: '미사동 주민이에요.', status: '선정', review_url: 'https://blog.naver.com/sample3/1', review_at: ago(2), created_at: ago(9), biz_consent: true, reward_amount: 10000, rewarded_at: ago(6) },
   ],
   likes: [{ user_id: 'demo-reviewer', campaign_id: 'c3' }],
   inquiries: [
@@ -51,6 +51,8 @@ const db: Record<string, Row[]> = {
   points_ledger: [
     { id: 'l1', user_id: 'demo-reviewer', amount: 30000, kind: '리뷰 보상', memo: '예시식당 체험단 리뷰 보상', request_id: null, created_at: ago(100) },
     { id: 'l2', user_id: 'demo-business', amount: 100000, kind: '충전', memo: '', request_id: null, created_at: ago(48) },
+    { id: 'l4', user_id: 'demo-business', amount: -10000, kind: '모집 사용', memo: '미사 브런치 카페 2인 체험 · 박후기님 선정', request_id: null, created_at: ago(6) },
+    { id: 'l5', user_id: 'demo-third', amount: 10000, kind: '리뷰 보상', memo: '미사 브런치 카페 2인 체험 선정 적립금', request_id: null, created_at: ago(6) },
     { id: 'l3', user_id: 'demo-business', amount: -50000, kind: '모집 사용', memo: '예시카페 가을 메뉴 체험', request_id: null, created_at: ago(30) },
   ],
   app_settings: [{ key: 'campaign_fee', value: '' }],
@@ -122,7 +124,7 @@ function afterUpdate(table: string, old: Row, r: Row) {
     r.is_admin = old.is_admin;
     if (r.biz_status !== old.biz_status && !(r.biz_status === '신청' && ['', '거절'].includes(old.biz_status))) r.biz_status = old.biz_status;
   }
-  if (table === 'campaigns' && !isAdmin()) { r.review_status = '검토중'; r.owner_id = old.owner_id; r.review_note = ''; r.fee_status = old.fee_status; r.fee_amount = old.fee_amount; r.reward_points = old.reward_points; }
+  if (table === 'campaigns' && !isAdmin()) { r.review_status = '검토중'; r.owner_id = old.owner_id; r.review_note = ''; r.fee_status = old.fee_status; r.fee_amount = old.fee_amount; }
   if (table === 'applications' && !isAdmin()) {
     if (old.user_id !== me() && ownsCampaign(old.campaign_id)) { const st = r.status; Object.assign(r, old); r.status = st; return; }
     r.status = old.status; r.biz_consent = old.biz_consent; r.reward_amount = old.reward_amount; r.rewarded_at = old.rewarded_at;
@@ -142,6 +144,31 @@ function chargeFee(c: Row): string | null {
   if (bal < fee) return `업체 적립금이 부족해요. 필요 ${fee}원, 잔액 ${bal}원`;
   db.points_ledger.push({ id: uid(), user_id: c.owner_id, amount: -fee, kind: '모집 사용', memo: c.title, request_id: null, created_at: now() });
   c.fee_status = '차감'; c.fee_amount = fee;
+  return null;
+}
+
+// 선정하면 업체 적립금 → 리뷰어 (서버의 transfer_review_reward 와 같은 규칙)
+function transferReward(old: Row, r: Row): string | null {
+  const c = db.campaigns.find((x) => x.id === r.campaign_id);
+  if (!c) return null;
+  const pend = (id: string) => db.point_requests.filter((p) => p.user_id === id && p.type === '출금' && p.status === '대기').reduce((s, p) => s + p.amount, 0);
+  const owner = db.profiles.find((p) => p.id === c.owner_id);
+  if (r.status === '선정' && old.status !== '선정' && !r.rewarded_at) {
+    if (!owner || owner.biz_status !== '승인' || owner.is_admin || !(c.reward_points > 0)) return null;
+    const amt = c.reward_points; const can = balanceOf(c.owner_id) - pend(c.owner_id);
+    if (can < amt) return `업체 적립금이 부족해요. 리뷰어 1명에 ${amt}원이 필요하고, 쓸 수 있는 잔액은 ${can}원이에요. 충전 후 다시 선정해 주세요.`;
+    db.points_ledger.push({ id: uid(), user_id: c.owner_id, amount: -amt, kind: '모집 사용', memo: `${c.title} · ${r.name}님 선정`, request_id: null, created_at: now() });
+    db.points_ledger.push({ id: uid(), user_id: r.user_id, amount: amt, kind: '리뷰 보상', memo: `${c.title} 선정 적립금`, request_id: null, created_at: now() });
+    r.reward_amount = amt; r.rewarded_at = now();
+    return null;
+  }
+  if (old.status === '선정' && r.status !== '선정' && old.rewarded_at && db.points_ledger.some((l) => l.user_id === c.owner_id && l.kind === '모집 사용' && l.memo === `${c.title} · ${old.name}님 선정`)) {
+    if (old.review_url) return '리뷰를 등록한 리뷰어는 선정을 취소할 수 없어요. 관리자에게 문의해 주세요.';
+    if (balanceOf(r.user_id) - pend(r.user_id) < old.reward_amount) return '리뷰어가 이미 적립금을 출금해서 선정을 취소할 수 없어요. 관리자에게 문의해 주세요.';
+    db.points_ledger.push({ id: uid(), user_id: r.user_id, amount: -old.reward_amount, kind: '조정', memo: `${c.title} 선정 취소`, request_id: null, created_at: now() });
+    db.points_ledger.push({ id: uid(), user_id: c.owner_id, amount: old.reward_amount, kind: '조정', memo: `${c.title} · ${old.name}님 선정 취소 환급`, request_id: null, created_at: now() });
+    r.reward_amount = 0; r.rewarded_at = null;
+  }
   return null;
 }
 
@@ -193,7 +220,12 @@ class Q implements PromiseLike<any> {
           if (e) return err(e);
         }
       }
-      rows.forEach((r) => { const old = { ...r }; Object.assign(r, this.payload); afterUpdate(this.table, old, r); });
+      let fail: string | null = null;
+      rows.forEach((r) => {
+        const old = { ...r }; Object.assign(r, this.payload); afterUpdate(this.table, old, r);
+        if (this.table === 'applications') { const e = transferReward(old, r); if (e) { Object.assign(r, old); fail = e; } }
+      });
+      if (fail) return err(fail);
       return this.finish(rows);
     }
     if (this.op === 'delete') {

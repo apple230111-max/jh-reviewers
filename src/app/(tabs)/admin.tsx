@@ -20,19 +20,14 @@ export default function Admin() {
   const [inq, setInq] = useState<Inquiry[]>([]);
   const [open, setOpen] = useState<string | null>(null);
   const [nt, setNt] = useState({ title: '', body: '', banner: false });
-  const [fee, setFee] = useState('');
-  const [feeSaved, setFeeSaved] = useState('');
 
   const load = useCallback(async () => {
     if (!isAdmin) return;
-    const [a, i, b, s] = await Promise.all([
+    const [a, i, b] = await Promise.all([
       supabase.from('applications').select('*').order('created_at', { ascending: false }),
       supabase.from('inquiries').select('*').order('created_at', { ascending: false }),
       supabase.from('profiles').select('*').eq('biz_status', '신청'),
-      supabase.from('app_settings').select('*').eq('key', 'campaign_fee').maybeSingle(),
     ]);
-    const fv = (s.data as { value: string } | null)?.value ?? '';
-    setFee(fv); setFeeSaved(fv);
     setBizReq((b.data as Profile[]) ?? []);
     setApps((a.data as Application[]) ?? []);
     setInq((i.data as Inquiry[]) ?? []);
@@ -41,17 +36,9 @@ export default function Admin() {
 
   if (!isAdmin) return <View style={{ flex: 1, backgroundColor: t.bg, paddingTop: ins.top + 80 }}><Empty text="관리자 계정만 볼 수 있어요." /></View>;
 
-  const saveFee = async () => {
-    const v = fee.replace(/[^0-9]/g, '');
-    const { error } = await supabase.from('app_settings').upsert({ key: 'campaign_fee', value: v, updated_at: new Date().toISOString() });
-    if (error) return Alert.alert('저장하지 못했어요', error.message);
-    setFee(v); setFeeSaved(v);
-    Alert.alert('저장했어요', v ? `앞으로 업체 공고를 공개할 때 ${Number(v).toLocaleString('ko-KR')}원이 차감돼요. (업체의 첫 공고 1건은 무료)` : '공고 비용을 비워 두었어요. 공개해도 차감되지 않고 "비용 미정"으로 표시돼요.');
-  };
-  const feeNum = Number(feeSaved || 0);
-  const owners = new Set(campaigns.filter((x) => x.fee_status === '무료').map((x) => x.owner_id));
-  const feePreview = (c: Campaign) => (c.fee_status ? '이미 비용 처리됨' : !owners.has(c.owner_id) ? '공개하면 첫 1건 무료로 처리돼요' : feeNum ? `공개하면 업체 적립금에서 ${feeNum.toLocaleString('ko-KR')}원이 차감돼요` : '공고 비용이 정해지지 않아 차감 없이 공개돼요');
-  const pendingRewards = apps.filter((a) => a.status === '선정' && a.review_url && !a.rewarded_at);
+  const feePreview = (c: Campaign) => (c.reward_points ? `리뷰어 1명 적립금 ${c.reward_points.toLocaleString('ko-KR')}원 · 선정 때 업체 적립금에서 넘어가요` : '리뷰어 적립금 없음 (제품·서비스만 제공)');
+  // 회사가 올린 공고(업체 적립금이 넘어가지 않는 공고)만 관리자가 리뷰 확인 후 지급
+  const pendingRewards = apps.filter((a) => a.status === '선정' && a.review_url && !a.rewarded_at && !campaigns.find((x) => x.id === a.campaign_id)?.reward_points);
   const updApp = (n: Application) => setApps((L) => L.map((x) => (x.id === n.id ? n : x)));
   const del = (table: 'campaigns' | 'notices', id: string, label: string) =>
     Alert.alert(`${label} 삭제`, '삭제하면 되돌릴 수 없어요. 삭제할까요?', [
@@ -128,12 +115,6 @@ export default function Admin() {
           const c = campaigns.find((x) => x.id === a.campaign_id);
           return <View key={a.id}><Text style={{ color: t.ink, fontWeight: '700', marginTop: 8 }} numberOfLines={1}>{c?.title ?? '공고'}</Text><ApplicantCard a={a} c={c} canPay onChange={updApp} /></View>;
         }) : <Muted>리뷰를 올리고 보상을 기다리는 리뷰어가 없어요.</Muted>}
-      </Box>
-
-      <Box title="업체 공고 1건 비용">
-        <Muted>업체 공고를 공개할 때 업체 적립금에서 차감돼요. 업체의 첫 공고 1건은 무료예요. 비워 두면 차감하지 않아요.</Muted>
-        <Field label="금액(원)" value={fee} onChangeText={setFee} keyboardType="number-pad" placeholder="예: 50000" />
-        <Btn title={feeSaved ? `저장된 금액 ${Number(feeSaved).toLocaleString('ko-KR')}원 · 바꾸기` : '금액 저장'} onPress={saveFee} />
       </Box>
 
       <Text style={{ color: t.ink, fontSize: 19, fontWeight: '700', marginHorizontal: 16, marginTop: 24 }}>공고별 신청자</Text>

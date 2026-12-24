@@ -113,7 +113,7 @@ export default function My() {
                 <Text style={{ fontWeight: '800', fontSize: 13, color: c.review_status === '공개' ? t.gold : c.review_status === '반려' ? t.red : t.mute }}>{c.review_status === '검토중' ? '검토 중' : c.review_status === '반려' ? '반려됨' : '공개 중'}</Text>
               </Pressable>
               {c.review_status === '반려' && c.review_note ? <Text style={{ color: t.red, marginTop: 4, fontSize: 14 }}>반려 사유: {c.review_note}</Text> : null}
-              <Muted style={{ fontSize: 13 }}>{c.fee_status === '무료' ? '비용: 첫 1건 무료' : c.fee_status === '차감' ? `비용: 적립금 ${(c.fee_amount ?? 0).toLocaleString('ko-KR')}원 사용` : c.fee_status === '미정' ? '비용: 담당자가 안내해 드려요' : '비용: 공개될 때 처리돼요'}</Muted>
+<Muted style={{ fontSize: 13 }}>{c.reward_points ? `리뷰어 1명 적립금 ${c.reward_points.toLocaleString('ko-KR')}원 · 모두 선정하면 ${(c.reward_points * c.slots).toLocaleString('ko-KR')}원` : '리뷰어 적립금 없음'}</Muted>
               <View style={{ flexDirection: 'row', gap: 18, marginTop: 6 }}>
                 <Pressable onPress={() => router.push({ pathname: '/biz-applicants', params: { id: c.id } })} hitSlop={8} accessibilityRole="button"><Text style={{ color: t.ink, fontWeight: '800' }}>신청자 {counts[c.id] ?? 0}명 보기</Text></Pressable>
                 <Pressable onPress={() => router.push({ pathname: '/admin-campaign', params: { id: c.id } })} hitSlop={8} accessibilityRole="button"><Text style={{ color: t.gold, fontWeight: '700' }}>고치기</Text></Pressable>

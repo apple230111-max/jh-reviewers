@@ -28,13 +28,12 @@ export default function AdminCampaign() {
     reward: editing.reward ?? '', mission: editing.mission ?? '', keywords: (editing.keywords ?? []).join(', '), points: editing.reward_points ? String(editing.reward_points) : '',
   } : { title: '', brand: profile?.biz_name ?? '', region: '', slots: '', value: '', deadline: '', announce: '', use_until: '', review_due: '', reward: '', mission: '', keywords: '', points: '' });
   const [busy, setBusy] = useState(false);
-  const [fee, setFee] = useState(0);
-  useEffect(() => { supabase.from('app_settings').select('*').eq('key', 'campaign_fee').maybeSingle().then(({ data }) => setFee(Number((data as { value?: string } | null)?.value || 0))); }, []);
-  const freeUsed = ownCampaigns.some((c) => c.fee_status === '무료' && c.id !== editing?.id);
-  const costText = editing?.fee_status ? '이 공고는 비용 처리가 끝났어요. 고쳐도 다시 차감되지 않아요.'
-    : !freeUsed ? '첫 공고 1건은 무료예요. 공개될 때 무료로 처리돼요.'
-    : fee ? `공고가 공개될 때 적립금에서 ${fee.toLocaleString('ko-KR')}원이 차감돼요. 적립금이 부족하면 공개되지 않으니 먼저 충전해 주세요.`
-    : '공고 비용은 담당자가 안내해 드려요.';
+  const [bal, setBal] = useState<number | null>(null);
+  useEffect(() => { if (!isAdmin) supabase.rpc('my_balance').then(({ data }) => setBal(typeof data === 'number' ? data : 0)); }, [isAdmin]);
+  const per = Number(f.points.replace(/[^0-9]/g, '')) || 0;
+  const need = per * (Number(f.slots) || 0);
+  const costText = per ? `리뷰어를 선정할 때마다 ${per.toLocaleString('ko-KR')}원이 내 적립금에서 리뷰어에게 넘어가요. 모집 ${Number(f.slots) || 0}명을 모두 선정하면 ${need.toLocaleString('ko-KR')}원이 필요해요.${bal != null ? ` 지금 잔액은 ${bal.toLocaleString('ko-KR')}원이에요.` : ''}`
+    : '리뷰어 1명에게 줄 적립금을 정해 주세요. 선정할 때 내 적립금에서 리뷰어에게 넘어가요.';
   const set = (k: keyof typeof f) => (v: string) => setF((o) => ({ ...o, [k]: v }));
 
   const pick = async () => {
@@ -47,6 +46,7 @@ export default function AdminCampaign() {
     if (!f.title.trim() || !Number(f.slots) || !isDate(f.deadline)) return Alert.alert('제목, 모집 인원, 신청 마감일(예: 2027-01-31)은 꼭 입력해 주세요.');
     for (const k of ['announce', 'use_until', 'review_due'] as const) if (f[k] && !isDate(f[k])) return Alert.alert('날짜는 2027-01-31 형식으로 입력해 주세요.');
     if (!channels.length) return Alert.alert('리뷰 채널을 하나 이상 골라 주세요.');
+    if (!isAdmin && !f.points.trim()) return Alert.alert('리뷰어 1명에게 줄 적립금을 적어 주세요.', '적립금 없이 제품·서비스만 제공하면 0을 적어 주세요.');
     setBusy(true);
     try {
       let image_url: string | null = editing?.image_url ?? null;
@@ -62,7 +62,7 @@ export default function AdminCampaign() {
         slots: Number(f.slots), value: Number(f.value) || 0, deadline: f.deadline,
         announce: f.announce || null, use_until: f.use_until || null, review_due: f.review_due || null,
         reward: f.reward.trim(), mission: f.mission.trim(), keywords: f.keywords.split(',').map((s) => s.trim()).filter(Boolean), image_url,
-        ...(isAdmin ? { reward_points: Number(f.points.replace(/[^0-9]/g, '')) || 0 } : {}),
+        reward_points: Number(f.points.replace(/[^0-9]/g, '')) || 0,
       };
       const { error } = editing ? await supabase.from('campaigns').update(row).eq('id', editing.id) : await supabase.from('campaigns').insert(row);
       if (error) throw error;
@@ -90,8 +90,7 @@ export default function AdminCampaign() {
         <Stack.Screen options={{ title: editing ? '모집 공고 고치기' : '모집 공고 올리기' }} />
         {!isAdmin ? (
           <View style={{ marginHorizontal: 16, marginTop: 12, padding: 12, borderRadius: 12, backgroundColor: t.soft }}>
-            <Text style={{ color: t.ink }}>{editing ? '공고를 고치면 다시 관리자 확인을 거쳐요. 확인 전까지는 홈에서 잠시 내려가요.' : '올린 공고는 관리자가 확인한 뒤 홈에 공개돼요. 처음 가입한 업체는 블로그 1건이 무료예요.'}</Text>
-            <Text style={{ color: t.gold, marginTop: 6, fontWeight: '700' }}>{costText}</Text>
+            <Text style={{ color: t.ink }}>{editing ? '공고를 고치면 다시 관리자 확인을 거쳐요. 확인 전까지는 홈에서 잠시 내려가요.' : '올린 공고는 관리자가 확인한 뒤 홈에 공개돼요.'}</Text>
             {editing?.review_status === '반려' && editing.review_note ? <Text style={{ color: t.red, marginTop: 6 }}>반려 사유: {editing.review_note}</Text> : null}
           </View>
         ) : null}
@@ -116,7 +115,8 @@ export default function AdminCampaign() {
           <Field label="제공 내역" value={f.reward} onChangeText={set('reward')} multiline />
           <Field label="미션" value={f.mission} onChangeText={set('mission')} multiline placeholder="예: 사진 15장 이상, 1,000자 이상, 지도 첨부" />
           <Field label="키워드 (쉼표로 구분)" value={f.keywords} onChangeText={set('keywords')} />
-          {isAdmin ? <Field label="리뷰 보상 적립금(원, 관리자만)" value={f.points} onChangeText={set('points')} keyboardType="number-pad" placeholder="예: 10000 · 보상 지급 때 기본 금액으로 채워져요" /> : null}
+          <Field label="리뷰어 1명에게 줄 적립금(원)" value={f.points} onChangeText={set('points')} keyboardType="number-pad" placeholder="예: 10000" />
+          {!isAdmin ? <Text style={{ color: need > (bal ?? 0) && per ? t.red : t.mute, marginTop: 6, fontSize: 14 }}>{costText}</Text> : <Muted style={{ marginTop: 6 }}>업체 공고는 선정 때 업체 적립금에서 넘어가요. 회사 공고는 관리자 탭에서 리뷰 확인 후 지급해요.</Muted>}
           <Btn dark title={editing ? (isAdmin ? '고친 내용 저장' : '고치고 다시 검토 요청') : isAdmin ? '공고 올리기' : '검토 요청하고 올리기'} busy={busy} onPress={save} />
         </Box>
       </ScrollView>

@@ -35,14 +35,14 @@ export default function BizApplicants() {
         <Muted>신청 마감 {md(c.deadline)}{c.announce ? ` · 선정 발표 ${md(c.announce)}` : ''}{c.review_due ? ` · 리뷰 마감 ${md(c.review_due)}` : ''}</Muted>
         {sel > c.slots ? <Text style={{ color: t.red, marginTop: 6 }}>모집 인원보다 {sel - c.slots}명 더 선정했어요.</Text> : null}
         <Text style={{ color: t.mute, marginTop: 8, fontSize: 14 }}>
-          신청자를 보고 선정 또는 미선정을 눌러 주세요. 결과는 리뷰어에게 바로 알림으로 보여요. 신청자의 연락처와 주소는 체험 진행에만 써 주세요.
+          신청자를 보고 선정 또는 미선정을 눌러 주세요. 결과는 리뷰어에게 바로 알림으로 보여요. 신청자의 연락처와 주소는 체험 진행에만 써 주세요.{c.reward_points ? `\n\n선정하면 ${c.reward_points.toLocaleString('ko-KR')}원이 내 적립금에서 리뷰어에게 넘어가요. 리뷰 등록 전이면 선정을 취소해 되돌릴 수 있어요.` : ''}
         </Text>
       </Box>
       <Box title={`신청자 ${apps?.length ?? 0}명`}>
         {apps === null ? <Muted>불러오는 중이에요…</Muted>
           : apps.length ? apps.map((a) => <ApplicantCard key={a.id} a={a} c={c} canPay={isAdmin} onChange={upd} />)
           : <Muted>아직 신청자가 없어요.</Muted>}
-        <Muted style={{ marginTop: 10 }}>업체에 정보 제공을 동의한 신청만 보여요. 리뷰 보상 적립금은 리뷰어스가 리뷰를 확인한 뒤 지급해요.</Muted>
+        <Muted style={{ marginTop: 10 }}>업체에 정보 제공을 동의한 신청만 보여요.</Muted>
       </Box>
     </ScrollView>
   );

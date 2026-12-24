@@ -25,7 +25,7 @@ export function useNotifications() {
       const title = c?.title ?? '공고';
       if (a.status === '선정') L.push({ key: 'sel-' + a.id, title: '선정되었어요', body: `${title} 리뷰어로 선정되었어요. 일정을 확인해 주세요.`, campaignId: a.campaign_id });
       if (a.status === '미선정') L.push({ key: 'no-' + a.id, title: '아쉽게도 선정되지 않았어요', body: `${title}에 신청해 주셔서 감사해요. 다른 공고도 둘러보세요.`, campaignId: a.campaign_id });
-      if (a.rewarded_at) L.push({ key: 'rw-' + a.id, title: '리뷰 보상이 들어왔어요', body: `${title} 리뷰 보상 적립금 ${(a.reward_amount ?? 0).toLocaleString('ko-KR')}원`, campaignId: a.campaign_id });
+      if (a.rewarded_at) L.push({ key: 'rw-' + a.id, title: '적립금이 들어왔어요', body: `${title} 선정 적립금 ${(a.reward_amount ?? 0).toLocaleString('ko-KR')}원`, campaignId: a.campaign_id });
       const n = dday(c?.review_due);
       if (a.status === '선정' && !a.review_url && n != null && n >= 0 && n <= 3) L.push({ key: `due-${a.id}-${n}`, title: `리뷰 마감 ${ddText(n)}`, body: `${title} 리뷰 마감이 다가왔어요. 글 주소를 등록해 주세요.`, campaignId: a.campaign_id });
     }
@@ -37,7 +37,7 @@ export function useNotifications() {
     if (profile?.biz_status === '승인') L.push({ key: 'biz-ok', title: '업체 회원으로 승인되었어요', body: '내 활동 탭에서 모집 공고를 올릴 수 있어요.' });
     if (profile?.biz_status === '거절') L.push({ key: 'biz-no', title: '업체 가입이 승인되지 않았어요', body: '더보기 > 업체 가입·입점 문의에서 다시 신청할 수 있어요.' });
     for (const c of ownCampaigns) {
-      if (c.review_status === '공개') L.push({ key: 'pub-' + c.id, title: '공고가 공개되었어요', body: c.fee_status === '무료' ? `${c.title} · 첫 1건 무료로 진행돼요` : c.fee_status === '차감' ? `${c.title} · 적립금 ${(c.fee_amount ?? 0).toLocaleString('ko-KR')}원 사용` : c.title, campaignId: c.id });
+      if (c.review_status === '공개') L.push({ key: 'pub-' + c.id, title: '공고가 공개되었어요', body: c.title, campaignId: c.id });
       if (c.review_status === '반려') L.push({ key: `rej-${c.id}-${c.review_note ?? ''}`, title: '공고가 반려되었어요', body: c.review_note ? `${c.title} · 사유: ${c.review_note}` : c.title });
     }
     for (const n of notices.slice(0, 3)) L.push({ key: 'not-' + n.id, title: '공지', body: n.title });

@@ -74,6 +74,7 @@ export default function CampaignDetail() {
           <Text style={[st.title, { color: t.ink }]}>{c.title}</Text>
           <Muted>{[c.brand, [c.area, c.region].filter(Boolean).join(' '), c.category].filter(Boolean).join(' · ')}</Muted>
           {c.value ? <Text style={{ color: t.gold, fontWeight: '800', fontSize: 17, marginTop: 6 }}>{won(c.value)}</Text> : null}
+          {c.reward_points ? <Text style={{ color: t.ink, fontWeight: '700', fontSize: 15, marginTop: 4 }}>선정되면 적립금 {won(c.reward_points)}</Text> : null}
         </View>
         <Box>
           <View style={{ flexDirection: 'row' }}>

@@ -16,9 +16,18 @@ export function ApplicantCard({ a, c, canPay, onChange }: { a: Application; c?: 
 
   const setStatus = async (status: Status) => {
     if (status === a.status) return;
+    const pts = c?.reward_points ?? 0;
+    if (pts && c?.owner_id && (status === '선정' || a.status === '선정')) {
+      const msg = status === '선정' ? `${a.name}님을 선정하면 업체 적립금 ${won(pts)}이 리뷰어에게 넘어가요.` : `선정을 취소하면 ${a.name}님에게 넘어간 적립금 ${won(a.reward_amount ?? pts)}이 업체로 돌아와요.`;
+      return Alert.alert(status === '선정' ? '리뷰어 선정' : '선정 취소', msg, [{ text: '아니요', style: 'cancel' }, { text: status === '선정' ? '선정' : '취소하기', onPress: () => save(status) }]);
+    }
+    save(status);
+  };
+  const save = async (status: Status) => {
     const { data, error } = await supabase.from('applications').update({ status }).eq('id', a.id).select('id');
     if (error || !data?.length) return Alert.alert('저장하지 못했어요', error?.message ?? '권한이 없어요.');
-    onChange({ ...a, status });
+    const { data: n } = await supabase.from('applications').select('*').eq('id', a.id).maybeSingle();
+    onChange((n as Application) ?? { ...a, status });
   };
   const pay = () => {
     const n = Number(amt.replace(/[^0-9]/g, ''));
@@ -51,7 +60,7 @@ export function ApplicantCard({ a, c, canPay, onChange }: { a: Application; c?: 
           </Pressable>
         ))}
       </View>
-      {a.rewarded_at ? <Text style={{ color: t.gold, marginTop: 8, fontWeight: '700' }}>보상 {won(a.reward_amount ?? 0)} 지급 완료</Text>
+      {a.rewarded_at ? <Text style={{ color: t.gold, marginTop: 8, fontWeight: '700' }}>적립금 {won(a.reward_amount ?? 0)} 전달 완료</Text>
         : canPay && a.status === '선정' && a.review_url ? (
           <View style={{ flexDirection: 'row', gap: 8, marginTop: 8, alignItems: 'center' }}>
             <TextInput value={amt} onChangeText={setAmt} keyboardType="number-pad" placeholder="보상 금액(원)" placeholderTextColor={t.hint} accessibilityLabel="보상 금액"
