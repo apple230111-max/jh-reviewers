@@ -270,6 +270,16 @@ export const demoClient: any = {
     }
     if (name === 'delete_my_account') {
       const id = me();
+      const today = new Date().toISOString().slice(0, 10);
+      const plus7 = (d?: string | null) => { if (!d) return ''; const x = new Date(d); x.setDate(x.getDate() + 7); return x.toISOString().slice(0, 10); };
+      if (db.point_requests.some((p) => p.user_id === id && p.status === '대기')) return err('처리 중인 출금·충전 신청이 있어요. 처리가 끝난 뒤 탈퇴해 주세요.');
+      const mine = db.campaigns.filter((c) => c.owner_id === id);
+      if (mine.some((c) => ['검토중', '공개'].includes(c.review_status) && plus7(c.review_due ?? c.announce ?? c.deadline) >= today))
+        return err('진행 중인 공고가 있어요. 공고를 내리거나 리뷰 기간이 끝난 뒤 탈퇴해 주세요.');
+      if (db.applications.some((a) => mine.some((c) => c.id === a.campaign_id) && a.status === '선정' && !a.review_url))
+        return err('리뷰를 기다리는 선정자가 있어요. 리뷰가 등록된 뒤 탈퇴해 주세요.');
+      if (db.applications.some((a) => a.user_id === id && a.status === '선정' && !a.review_url))
+        return err('선정된 공고의 리뷰를 아직 등록하지 않았어요. 리뷰를 등록하거나 고객센터에 문의한 뒤 탈퇴해 주세요.');
       for (const t of ['applications', 'likes', 'points_ledger', 'point_requests']) db[t] = db[t].filter((r) => r.user_id !== id);
       return { data: null, error: null };
     }

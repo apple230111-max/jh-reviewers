@@ -93,8 +93,31 @@ export async function signOut() {
   await supabase.auth.signOut();
 }
 
+/** 애플 로그인 회원이면 탈퇴 직전에 애플에서 새 code 를 받아 둡니다 (애플 연결 끊기용) */
+async function appleCodeForDeletion(): Promise<string | null> {
+  if (DEMO || Platform.OS !== 'ios') return null;
+  const { data } = await supabase.auth.getUser();
+  if (!data.user?.identities?.some((i) => i.provider === 'apple')) return null;
+  try {
+    const cred = await AppleAuthentication.signInAsync({ requestedScopes: [] });
+    return cred.authorizationCode ?? null;
+  } catch (e: any) {
+    if (e?.code === 'ERR_REQUEST_CANCELED') throw new Error('애플 확인을 취소해서 탈퇴하지 않았어요.');
+    throw e;
+  }
+}
+
 export async function deleteAccount() {
+  const appleCode = await appleCodeForDeletion();
   const { error } = await supabase.rpc('delete_my_account');
   if (error) throw error;
+  if (appleCode) {
+    // 탈퇴는 이미 끝났으니, 애플 연결 끊기가 실패해도 탈퇴를 되돌리지는 않습니다
+    await fetch(`${SUPABASE_URL}/functions/v1/apple-revoke`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', apikey: SUPABASE_ANON_KEY, Authorization: `Bearer ${SUPABASE_ANON_KEY}` },
+      body: JSON.stringify({ code: appleCode }),
+    }).catch(() => undefined);
+  }
   await supabase.auth.signOut();
 }
