@@ -1,7 +1,8 @@
-import { Stack } from 'expo-router';
+import { Ionicons } from '@expo/vector-icons';
+import { router, Stack } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import React from 'react';
-import { View } from 'react-native';
+import { Pressable, View } from 'react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { DEMO } from '../lib/supabase';
 import { StoreProvider } from '../lib/store';
@@ -20,7 +21,19 @@ function Nav() {
       }}
     >
       <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
-      <Stack.Screen name="campaign/[id]" options={{ title: '' , headerTransparent: true, headerTintColor: '#fff' }} />
+      <Stack.Screen
+        name="campaign/[id]"
+        options={{
+          title: '',
+          headerTransparent: true,
+          // 사진 위에서도 잘 보이도록 흰 동그라미 위의 검정 화살표
+          headerLeft: () => (
+            <Pressable onPress={() => (router.canGoBack() ? router.back() : router.replace('/'))} style={{ width: 40, height: 40, borderRadius: 20, backgroundColor: 'rgba(255,255,255,0.92)', alignItems: 'center', justifyContent: 'center', marginLeft: 4 }} accessibilityRole="button" accessibilityLabel="뒤로">
+              <Ionicons name="arrow-back" size={24} color="#1a1408" />
+            </Pressable>
+          ),
+        }}
+      />
       <Stack.Screen name="login" options={{ title: '로그인', presentation: 'modal' }} />
       <Stack.Screen name="notifications" options={{ title: '알림' }} />
       <Stack.Screen name="notices" options={{ title: '공지사항' }} />
