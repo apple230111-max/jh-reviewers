@@ -11,6 +11,18 @@ import { useNotifications } from '../../lib/notifications';
 import { useStore } from '../../lib/store';
 import { useTheme } from '../../lib/theme';
 
+const SNS = 'SNS·숏폼';
+const SNS_CHANNELS = ['인스타그램', '유튜브', '클립'];
+/** 홈 서비스 카드: 그림, 이름, 짧은 설명, 누르면 할 일 */
+const SERVICES = [
+  { key: 'visit', img: require('../../../assets/services/visit.jpg'), title: '방문형 체험단', sub: '맛집·카페·뷰티·숙박' },
+  { key: 'ship', img: require('../../../assets/services/ship.jpg'), title: '배송형 체험단', sub: '화장품·생활용품·식품' },
+  { key: 'press', img: require('../../../assets/services/press.jpg'), title: '블로그 기자단', sub: '기업·매장·제품 홍보' },
+  { key: 'sns', img: require('../../../assets/services/sns.jpg'), title: 'SNS·숏폼 체험단', sub: '인스타·릴스·유튜브' },
+  { key: 'member', img: require('../../../assets/services/member.jpg'), title: '제휴 멤버십', sub: '등급별 매장 혜택' },
+  { key: 'agency', img: require('../../../assets/services/agency.jpg'), title: '기업 광고대행', sub: '홍보·콘텐츠·캠페인' },
+] as const;
+
 const SORTS = [['due', '마감 임박순'], ['new', '최신순'], ['pop', '인기순'], ['val', '제공 금액순']] as const;
 
 export default function Home() {
@@ -39,7 +51,7 @@ export default function Home() {
     const closed = (c: Campaign) => ((dday(c.deadline) ?? 0) < 0 ? 1 : 0);
     const qq = q.trim().toLowerCase();
     return campaigns
-      .filter((c) => (kind === '전체' || c.kind === kind) && (cat === '전체' || c.category === cat) && (!area || c.area === area || c.area === '전국') && (!chan || c.channels.includes(chan)) && (!qq || [c.title, c.brand, c.region, c.reward, c.area].join(' ').toLowerCase().includes(qq)))
+      .filter((c) => (kind === '전체' || c.kind === kind) && (cat === '전체' || c.category === cat) && (!area || c.area === area || c.area === '전국') && (!chan || (chan === SNS ? c.channels.some((x) => SNS_CHANNELS.includes(x)) : c.channels.includes(chan))) && (!qq || [c.title, c.brand, c.region, c.reward, c.area].join(' ').toLowerCase().includes(qq)))
       .sort((a, b) => closed(a) - closed(b) || key[sort](a, b));
   }, [campaigns, counts, q, kind, cat, area, chan, sort]);
 
@@ -47,6 +59,15 @@ export default function Home() {
   const banners = notices.filter((n) => n.banner);
   const liveAds = ads.filter((a) => a.active);
   const cycle = <T,>(arr: readonly T[], v: T) => arr[(arr.indexOf(v) + 1) % arr.length];
+  const svcW = (Math.min(width, 900) - 32 - 10 * 2) / 3;
+  const openService = (key: string) => {
+    if (key === 'visit') { setKind('방문형'); setChan(''); }
+    else if (key === 'ship') { setKind('배송형'); setChan(''); }
+    else if (key === 'press') { setKind('기자단'); setChan(''); }
+    else if (key === 'sns') { setKind('전체'); setChan(SNS); }
+    else if (key === 'member') router.push('/grades');
+    else router.push('/inquiry');
+  };
 
   const header = (
     <View>
@@ -107,6 +128,18 @@ export default function Home() {
           ))}
         </ScrollView>
       ) : null}
+      <View style={st.svcGrid}>
+        {SERVICES.map((v) => {
+          const on = (v.key === 'visit' && kind === '방문형') || (v.key === 'ship' && kind === '배송형') || (v.key === 'press' && kind === '기자단') || (v.key === 'sns' && chan === SNS);
+          return (
+            <Pressable key={v.key} onPress={() => openService(v.key)} style={{ width: svcW }} accessibilityRole="button" accessibilityLabel={`${v.title}, ${v.sub}`} accessibilityState={{ selected: on }}>
+              <Image source={v.img} style={[st.svcImg, { height: svcW * 0.62 }, on && { borderColor: t.yel, borderWidth: 2 }]} contentFit="cover" />
+              <Text style={{ color: t.ink, fontWeight: '700', fontSize: 13, marginTop: 6 }} numberOfLines={1}>{v.title}</Text>
+              <Text style={{ color: t.mute, fontSize: 11, marginTop: 1 }} numberOfLines={1}>{v.sub}</Text>
+            </Pressable>
+          );
+        })}
+      </View>
       <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={st.hscroll}>
         {['전체', ...Object.keys(CATEGORIES)].map((c) => <Chip key={c} label={c} on={cat === c} onPress={() => setCat(c)} />)}
       </ScrollView>
@@ -140,6 +173,8 @@ export default function Home() {
 }
 
 const st = StyleSheet.create({
+  svcGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: 10, rowGap: 14, paddingHorizontal: 16, paddingTop: 16, maxWidth: 900 },
+  svcImg: { width: '100%', borderRadius: 12, borderWidth: 0, borderColor: 'transparent' },
   top: { backgroundColor: '#d9aa3a', paddingHorizontal: 16, paddingBottom: 18 },
   brandRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
   brand: { flexDirection: 'row', alignItems: 'center', gap: 8, flexShrink: 1, marginRight: 8 },
