@@ -32,7 +32,7 @@ export const KINDS: Kind[] = ['방문형', '배송형', '기자단'];
 export const CHANNELS = ['블로그', '인스타그램', '유튜브', '클립'];
 
 export const GRADES: [string, number, string][] = [
-  ['새싹', 0, '#7fbf7f'], ['브론즈', 1, '#b07a4a'], ['실버', 3, '#9aa3ad'], ['골드', 7, '#e2b54a'], ['다이아', 15, '#6fb7d6'],
+  ['새싹', 0, '#7fbf7f'], ['브론즈', 10, '#b07a4a'], ['실버', 100, '#9aa3ad'], ['골드', 300, '#e2b54a'], ['다이아', 500, '#6fb7d6'],
 ];
 export function grade(done: number) {
   let g = GRADES[0];
