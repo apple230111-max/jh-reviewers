@@ -19,7 +19,7 @@ const SERVICES = [
   { key: 'ship', img: require('../../../assets/services/ship.jpg'), title: '배송형 체험단', sub: '화장품·생활용품·식품' },
   { key: 'press', img: require('../../../assets/services/press.jpg'), title: '블로그 기자단', sub: '기업·매장·제품 홍보' },
   { key: 'sns', img: require('../../../assets/services/sns.jpg'), title: 'SNS·숏폼 체험단', sub: '인스타·릴스·유튜브' },
-  { key: 'member', img: require('../../../assets/services/member.jpg'), title: '제휴 멤버십', sub: '등급별 매장 혜택' },
+  { key: 'member', img: require('../../../assets/services/member.jpg'), title: '리뷰어 등급 혜택', sub: '등급 높으면 우선 선정' },
   { key: 'agency', img: require('../../../assets/services/agency.jpg'), title: '기업 광고대행', sub: '홍보·콘텐츠·캠페인' },
 ] as const;
 
@@ -66,7 +66,7 @@ export default function Home() {
     else if (key === 'press') { setKind('기자단'); setChan(''); }
     else if (key === 'sns') { setKind('전체'); setChan(SNS); }
     else if (key === 'member') router.push('/grades');
-    else router.push('/inquiry');
+    else router.push({ pathname: '/inquiry', params: { kind: '광고대행' } });
   };
 
   const header = (

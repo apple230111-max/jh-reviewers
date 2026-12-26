@@ -7,6 +7,7 @@ import { Box, Btn, Chip, Field, Muted } from '../components/ui';
 import { AREAS, CATEGORIES, CHANNELS, KINDS, Kind, localDate } from '../lib/data';
 import { useStore } from '../lib/store';
 import { supabase } from '../lib/supabase';
+import { uploadImage } from '../lib/upload';
 import { useTheme } from '../lib/theme';
 
 const isDate = (s: string) => /^\d{4}-\d{2}-\d{2}$/.test(s);
@@ -54,10 +55,7 @@ export default function AdminCampaign() {
       let image_url: string | null = editing?.image_url ?? null;
       if (img) {
         const path = `${Date.now()}-${Math.random().toString(36).slice(2)}.jpg`;
-        const buf = await (await fetch(img.uri)).arrayBuffer();
-        const up = await supabase.storage.from('campaign-images').upload(path, buf, { contentType: img.mimeType ?? 'image/jpeg' });
-        if (up.error) throw up.error;
-        image_url = supabase.storage.from('campaign-images').getPublicUrl(path).data.publicUrl;
+        image_url = await uploadImage(path, img);
       }
       const row = {
         kind, category, area, channels, title: f.title.trim(), brand: f.brand.trim(), region: f.region.trim(),

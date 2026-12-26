@@ -1,4 +1,4 @@
-import { router } from 'expo-router';
+import { router, useLocalSearchParams } from 'expo-router';
 import React, { useState } from 'react';
 import { Alert, KeyboardAvoidingView, Platform, ScrollView, Switch, Text, View } from 'react-native';
 import { Box, Btn, Chip, Field, Muted } from '../components/ui';
@@ -9,9 +9,10 @@ import { useTheme } from '../lib/theme';
 
 export default function Inquiry() {
   const t = useTheme();
+  const { kind: preKind } = useLocalSearchParams<{ kind?: string }>();
   const { session, profile, refresh } = useStore();
   const biz = profile?.biz_status ?? '';
-  const [f, setF] = useState({ company: '', person: '', phone: '', category: '맛집', kind: '방문형', message: '' });
+  const [f, setF] = useState({ company: '', person: '', phone: '', category: '맛집', kind: preKind === '광고대행' ? '광고대행' : '방문형', message: '' });
   const [bizNo, setBizNo] = useState('');
   const canFree = !profile?.free_review;
   const [freeReq, setFreeReq] = useState(true);
@@ -67,7 +68,7 @@ export default function Inquiry() {
           </ScrollView>
           <Text style={{ color: t.ink, fontWeight: '600', marginTop: 12 }}>원하는 방식</Text>
           <View style={{ flexDirection: 'row', flexWrap: 'wrap', marginTop: 6 }}>
-            {[...KINDS, '아직 모르겠어요'].map((k) => <Chip key={k} label={k} on={f.kind === k} onPress={() => set('kind')(k)} />)}
+            {[...KINDS, '광고대행', '아직 모르겠어요'].map((k) => <Chip key={k} label={k} on={f.kind === k} onPress={() => set('kind')(k)} />)}
           </View>
           <Field label="문의 내용" value={f.message} onChangeText={set('message')} multiline placeholder="매장 위치, 제품, 원하는 모집 인원과 시기 등" />
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, marginTop: 14 }}>

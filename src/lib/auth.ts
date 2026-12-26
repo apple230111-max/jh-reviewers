@@ -108,6 +108,10 @@ async function appleCodeForDeletion(): Promise<string | null> {
 }
 
 export async function deleteAccount() {
+  // 탈퇴가 막히는 이유가 있으면 애플 확인 창을 띄우기 전에 먼저 알려 줍니다
+  const { data: block, error: be } = await supabase.rpc('my_leave_block');
+  if (be) throw be;
+  if (block) throw new Error(block as string);
   const appleCode = await appleCodeForDeletion();
   const { error } = await supabase.rpc('delete_my_account');
   if (error) throw error;

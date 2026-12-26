@@ -1,7 +1,8 @@
 import React, { useState } from 'react';
 import { Alert, Linking, Pressable, Text, TextInput, View } from 'react-native';
 import type { Application, Campaign, Status } from '../lib/data';
-import { dday } from '../lib/data';
+import { dday, grade } from '../lib/data';
+import { useReviewCount } from '../lib/reviewCounts';
 import { supabase } from '../lib/supabase';
 import { useTheme } from '../lib/theme';
 import { Muted } from './ui';
@@ -13,6 +14,8 @@ export function ApplicantCard({ a, c, canPay, onChange }: { a: Application; c?: 
   const t = useTheme();
   const [amt, setAmt] = useState(c?.reward_points ? String(c.reward_points) : '');
   const [busy, setBusy] = useState(false);
+  const done = useReviewCount(a.user_id);
+  const g = done === undefined ? null : grade(done);
   const link = (u: string) => (/^https:\/\//.test(u) ? <Text style={{ color: t.gold }} onPress={() => Linking.openURL(u)}>{u}</Text> : <Text style={{ color: t.ink }}>{u}</Text>);
 
   const setStatus = async (status: Status) => {
@@ -47,6 +50,7 @@ export function ApplicantCard({ a, c, canPay, onChange }: { a: Application; c?: 
 
   return (
     <View style={{ borderTopWidth: 1, borderColor: t.line, paddingVertical: 10, marginTop: 8 }}>
+      {g ? <Text style={{ alignSelf: 'flex-start', backgroundColor: g.color, color: '#1a1408', fontWeight: '800', fontSize: 12, paddingHorizontal: 6, paddingVertical: 1, borderRadius: 5, overflow: 'hidden', marginBottom: 4 }}>{g.name} · 완료 리뷰 {done}건</Text> : null}
       <Text style={{ color: t.ink, fontWeight: '700' }}>{a.name} · <Text style={{ fontWeight: '400' }} onPress={() => Linking.openURL(`tel:${a.phone}`)}>{a.phone}</Text></Text>
       {a.blog ? link(a.blog) : null}
       {a.insta ? link(a.insta) : null}

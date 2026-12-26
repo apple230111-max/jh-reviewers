@@ -4,6 +4,7 @@ import React, { useState } from 'react';
 import { Alert, Pressable, Text, View } from 'react-native';
 import { useStore } from '../lib/store';
 import { DEMO, supabase } from '../lib/supabase';
+import { uploadImage } from '../lib/upload';
 import { useTheme } from '../lib/theme';
 import { Box, Btn, Field, Muted } from './ui';
 
@@ -29,10 +30,7 @@ export function AdsAdmin() {
       let url = img.uri;
       if (!DEMO) {
         const path = `ads/${Date.now()}-${Math.random().toString(36).slice(2)}.jpg`;
-        const buf = await (await fetch(img.uri)).arrayBuffer();
-        const up = await supabase.storage.from('campaign-images').upload(path, buf, { contentType: img.mimeType ?? 'image/jpeg' });
-        if (up.error) throw up.error;
-        url = supabase.storage.from('campaign-images').getPublicUrl(path).data.publicUrl;
+        url = await uploadImage(path, img);
       }
       const { error } = await supabase.from('ads').insert({ title: f.title.trim(), image_url: url, link_url: link, active: true });
       if (error) throw error;
